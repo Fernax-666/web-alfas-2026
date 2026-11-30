@@ -3,7 +3,8 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#2563eb">
   <title>Configuraciones | Web Alfas 2026</title>
   <link rel="manifest" href="manifest.webmanifest">
@@ -73,7 +74,8 @@
         </div>
 
         <div class="splash-selector-section">
-          <label class="mb-8">🖼️ Cambiar Portada de Inicio e Íconos Personalizados (cada portada activa su propio tema de 5 íconos)</label>
+          <label class="mb-8">🖼️ Cambiar Portada de Inicio e Íconos Personalizados (cada portada activa su propio tema
+            de 5 íconos)</label>
           <div class="splash-selector-grid">
             <div class="splash-option-card" data-splash-id="portada_1" onclick="seleccionarPortadaApp('portada_1')">
               <img src="img/portada_1.jpg" alt="Portada 1 Realista Institucional" class="splash-thumb-img">
@@ -137,11 +139,13 @@
             <img src="img/icons/p1_icon_3.png" alt="Ícono Activo" class="active-theme-main-icon" data-cover-app-icon>
             <div class="active-icon-theme-meta">
               <strong id="lblTemaIconosActivos">Tema de Íconos Activo: Portada 1 (Realista Institucional)</strong>
-              <span>Los 5 íconos de navegación y el ícono principal se adaptan automáticamente a la portada elegida.</span>
+              <span>Los 5 íconos de navegación y el ícono principal se adaptan automáticamente a la portada
+                elegida.</span>
             </div>
           </div>
 
-          <button type="button" class="btn-outline btn-full-xs mt-10" onclick="previsualizarPortadaActiva()">👁️ Previsualizar Portada Seleccionada</button>
+          <button type="button" class="btn-outline btn-full-xs mt-10" onclick="previsualizarPortadaActiva()">👁️
+            Previsualizar Portada Seleccionada</button>
         </div>
       </div>
     </div>
@@ -151,15 +155,18 @@
          ===================================================================== -->
     <div class="card accordion-card" data-acc-section="2">
       <button type="button" class="accordion-trigger-btn" onclick="toggleSeccionConfig(2)" aria-expanded="false">
-        <span class="accordion-title-text"><span class="title-accent">2. Actualización de Montos</span> por Categoría</span>
+        <span class="accordion-title-text"><span class="title-accent">2. Actualización de Montos</span> por
+          Categoría</span>
         <span class="accordion-chevron">▶</span>
       </button>
       <div class="accordion-content-body">
-        <p class="text-muted-sm">Ajuste los valores de la hora (2 categorías por línea). Al guardar se recalculan los servicios automáticamente.</p>
+        <p class="text-muted-sm">Ajuste los valores de la hora (2 categorías por línea). Al guardar se recalculan los
+          servicios automáticamente.</p>
         <div id="panelCostos" class="panel-costos-2col">
           <!-- Generado dinámicamente en grilla de 2 columnas -->
         </div>
-        <button type="button" class="btn-primary btn-full" onclick="guardarConfiguracionTarifas()">💾 Actualizar Montos y Recalcular</button>
+        <button type="button" class="btn-primary btn-full" onclick="guardarConfiguracionTarifas()">💾 Actualizar Montos
+          y Recalcular</button>
       </div>
     </div>
 
@@ -168,11 +175,13 @@
          ===================================================================== -->
     <div class="card accordion-card" data-acc-section="3">
       <button type="button" class="accordion-trigger-btn" onclick="toggleSeccionConfig(3)" aria-expanded="false">
-        <span class="accordion-title-text"><span class="title-accent">3. Base de Datos Local</span>, Nube Gmail y Alertas</span>
+        <span class="accordion-title-text"><span class="title-accent">3. Base de Datos Local</span>, Nube Gmail y
+          Alertas</span>
         <span class="accordion-chevron">▶</span>
       </button>
       <div class="accordion-content-body">
-        <p class="text-muted-sm">Vincule su correo de Gmail para crear y guardar automáticamente el archivo de Google Sheets en su cuenta, y active las alertas de servicios.</p>
+        <p class="text-muted-sm">Vincule su correo de Gmail para crear y guardar automáticamente el archivo de Google
+          Sheets en su cuenta, y active las alertas de servicios.</p>
 
         <div class="system-status-bar mb-12">
           <span id="dbEngineBadge" class="badge badge-b">SQLite/IndexedDB Local Activo</span>
@@ -182,21 +191,28 @@
 
         <div class="gmail-sync-box mb-14">
           <h4>📧 Vincular con Correo Gmail (Crear Google Sheets en la Nube)</h4>
-          <p class="text-muted-sm">Al vincular su cuenta Gmail, la aplicación crea el archivo de Google Sheets asociado a su correo activo para guardar todos sus registros en la nube.</p>
+          <p class="text-muted-sm">Al vincular su cuenta Gmail, la aplicación crea el archivo de Google Sheets asociado
+            a su correo activo para guardar todos sus registros en la nube.</p>
 
           <div id="gmailCuentaActivaBanner" class="banner-edit mb-10" style="display:none;">
-            ☁️ Cuenta Gmail Activa (Perfil Local): <strong id="lblGmailVinculado"></strong> — Identificador: <b id="lblSheetVinculada"></b><br>
+            ☁️ Cuenta Gmail Activa (Perfil Local): <strong id="lblGmailVinculado"></strong> — Identificador: <b
+              id="lblSheetVinculada"></b><br>
             👮 Policía Predefinido (Calendario y Alertas 24h): <strong id="lblPoliciaTitularVinculado"></strong><br>
-            🔐 Estado de Almacenamiento Real: <strong id="lblPermisosEscrituraBorradoSheet">Verificando ubicación (Local vs Google Drive)...</strong>
+            🔐 Estado de Almacenamiento Real: <strong id="lblPermisosEscrituraBorradoSheet">Verificando ubicación (Local
+              vs Google Drive)...</strong>
           </div>
 
-          <div id="gmailSheetVerifyBox" class="banner-edit mb-10" style="display:none; background:#f0fdf4; border-color:#86efac; color:#166534;">
-            <span id="lblEstadoEstructuraSheet">🟢 Rastreo de Archivo: pulse el Botón 3 para verificar dónde se está guardando exactamente en la nube y en local.</span>
+          <div id="gmailSheetVerifyBox" class="banner-edit mb-10"
+            style="display:none; background:#f0fdf4; border-color:#86efac; color:#166534;">
+            <span id="lblEstadoEstructuraSheet">🟢 Rastreo de Archivo: pulse el Botón 3 para verificar dónde se está
+              guardando exactamente en la nube y en local.</span>
           </div>
 
           <!-- PANEL DE RASTREO EN VIVO: MUESTRA DÓNDE SE GUARDAN LOS DATOS (LOCAL vs GOOGLE SHEETS REMOTO) Y LOS ÚLTIMOS REGISTROS EN LA NUBE -->
-          <div id="panelRastreoRealGoogleSheets" class="gmail-sync-box mb-10 display-none" style="background:var(--bg-card); border:1.5px solid var(--primary);">
-            <h4 style="color:var(--primary); margin-bottom:6px;">🔎 Resultado del Rastreo Real (Base Local vs Google Drive / Google Sheets)</h4>
+          <div id="panelRastreoRealGoogleSheets" class="gmail-sync-box mb-10 display-none"
+            style="background:var(--bg-card); border:1.5px solid var(--primary);">
+            <h4 style="color:var(--primary); margin-bottom:6px;">🔎 Resultado del Rastreo Real (Base Local vs Google
+              Drive / Google Sheets)</h4>
             <div id="cuerpoRastreoRealGoogleSheets" style="font-size:0.78rem; line-height:1.45;"></div>
           </div>
 
@@ -207,13 +223,17 @@
             </div>
             <div class="form-group mb-8">
               <label for="selPoliciaTitular">Policía Predefinido (Calendario y Alertas Personalizadas)</label>
-              <select id="selPoliciaTitular" title="Seleccionar o crear efectivo titular para mostrar como predefinido en el calendario y alertas" onchange="onCambioSelectorPoliciaTitular(this.value)"></select>
+              <select id="selPoliciaTitular"
+                title="Seleccionar o crear efectivo titular para mostrar como predefinido en el calendario y alertas"
+                onchange="onCambioSelectorPoliciaTitular(this.value)"></select>
             </div>
           </div>
 
           <!-- Formulario integrado para crear nuevo Policía Titular al vincular el correo Gmail -->
-          <div id="boxCrearPoliciaTitularGmail" class="gmail-sync-box mb-10" style="background:rgba(37, 99, 235, 0.06); border:1.5px dashed var(--primary);">
-            <h4 style="font-size:0.84rem; margin-bottom:6px; color:var(--primary);">👮 Crear / Registrar Policía Titular de este Correo (Predefinido en Calendario y Alertas)</h4>
+          <div id="boxCrearPoliciaTitularGmail" class="gmail-sync-box mb-10"
+            style="background:rgba(37, 99, 235, 0.06); border:1.5px dashed var(--primary);">
+            <h4 style="font-size:0.84rem; margin-bottom:6px; color:var(--primary);">👮 Crear / Registrar Policía Titular
+              de este Correo (Predefinido en Calendario y Alertas)</h4>
             <div class="grid-2col">
               <div class="form-group mb-6">
                 <label for="inputNuevoPoliciaTitularGmail">Apellido y Nombre del Policía</label>
@@ -240,19 +260,27 @@
           </div>
 
           <div class="flex-gap-10">
-            <button type="button" class="btn-primary flex-1" id="btnUnificadoGmailCloud" onclick="vincularRastrearYChequearServidorUnificado()">🔗 Vincular Gmail, Rastrear y Verificar + Chequear Servidor (Todo en 1)</button>
+            <button type="button" class="btn-primary flex-1" id="btnUnificadoGmailCloud"
+              onclick="vincularRastrearYChequearServidorUnificado()">🔗 Vincular Gmail, Rastrear y Verificar + Chequear
+              Servidor (Todo en 1)</button>
           </div>
           <div class="flex-gap-10">
-            <button type="button" class="btn-outline flex-1" id="btnAbrirGoogleDriveSheet" onclick="abrirArchivoEnGoogleDrive(true)">📂 Abrir Planilla en Google Drive</button>
-            <button type="button" id="btnDesvincularGmail" class="btn-outline display-none" onclick="desvincularCuentaGmail()">Desvincular</button>
+            <button type="button" class="btn-outline flex-1" id="btnAbrirGoogleDriveSheet"
+              onclick="abrirArchivoEnGoogleDrive(true)">📂 Abrir Planilla en Google Drive</button>
+            <button type="button" id="btnDesvincularGmail" class="btn-outline display-none"
+              onclick="desvincularCuentaGmail()">Desvincular</button>
           </div>
 
           <!-- Panel Práctico: Pegar link directo de tu archivo Google Sheets y Código de Apps Script por si deseas actualizar tu backend -->
           <div class="gmail-sync-box mt-10" style="background:var(--bg-card);">
-            <label for="inputDirectGoogleSheetUrl" style="font-size:0.78rem; color:var(--primary);">🔗 Link Directo a tu Planilla de Google Sheets (Opcional — si pegas aquí el enlace `https://docs.google.com/spreadsheets/d/...`, el botón "Abrir" abrirá tu hoja directamente):</label>
+            <label for="inputDirectGoogleSheetUrl" style="font-size:0.78rem; color:var(--primary);">🔗 Link Directo a tu
+              Planilla de Google Sheets (Opcional — si pegas aquí el enlace
+              `https://docs.google.com/spreadsheets/d/...`, el botón "Abrir" abrirá tu hoja directamente):</label>
             <div class="flex-gap-10" style="margin-top:4px;">
-              <input type="url" id="inputDirectGoogleSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/..." style="flex:1; font-size:0.78rem;">
-              <button type="button" class="btn-outline" style="white-space:nowrap;" onclick="guardarUrlDirectaGoogleSheet()">💾 Guardar Link</button>
+              <input type="url" id="inputDirectGoogleSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/..."
+                style="flex:1; font-size:0.78rem;">
+              <button type="button" class="btn-outline" style="white-space:nowrap;"
+                onclick="guardarUrlDirectaGoogleSheet()">💾 Guardar Link</button>
             </div>
           </div>
         </div>
@@ -260,31 +288,47 @@
         <div class="gmail-sync-box mb-14">
           <h4>🔔 Notificaciones Automáticas y Alarmas de Ingreso/Cierre de Servicio</h4>
           <p class="text-muted-sm">
-            • <b>Alarma 1 Minuto Antes de Ingresar al Svc Adicional:</b> Con mensaje y sonido: <i>"recuerda de agendarte por la aplicacion de adicionales (foto)"</i>.<br>
-            • <b>Alarma 1 Minuto Antes de Terminar el Svc Adicional:</b> Con mensaje y sonido: <i>"recuerda de cerrar la aplicación de adicionales (foto)"</i>.<br>
-            • <b>Horarios Contemplados:</b> <code>07:00 a 15:00</code>, <code>15:00 a 23:00</code>, <code>23:00 a 07:00</code>, <code>06:00 a 14:00</code>, <code>14:00 a 22:00</code> y <code>22:00 a 06:00</code> (dividido en 2 tramos: <code>22:00 a 23:59</code> y <code>00:00 a 06:00</code>).<br>
-            • <b>Alerta 24h Antes y Lectura de Base de Datos:</b> 3 lecturas diarias (08:00, 14:00, 20:00 hs) y 2 alertas el día previo (09:00 y 20:00 hs).
+            • <b>Alarma 1 Minuto Antes de Ingresar al Svc Adicional:</b> Con mensaje y sonido: <i>"recuerda de agendarte
+              por la aplicacion de adicionales (foto)"</i>.<br>
+            • <b>Alarma 1 Minuto Antes de Terminar el Svc Adicional:</b> Con mensaje y sonido: <i>"recuerda de cerrar la
+              aplicación de adicionales (foto)"</i>.<br>
+            • <b>Horarios Contemplados:</b> <code>07:00 a 15:00</code>, <code>15:00 a 23:00</code>,
+            <code>23:00 a 07:00</code>, <code>06:00 a 14:00</code>, <code>14:00 a 22:00</code> y
+            <code>22:00 a 06:00</code> (dividido en 2 tramos: <code>22:00 a 23:59</code> y
+            <code>00:00 a 06:00</code>).<br>
+            • <b>Alerta 24h Antes y Lectura de Base de Datos:</b> 3 lecturas diarias (08:00, 14:00, 20:00 hs) y 2
+            alertas el día previo (09:00 y 20:00 hs).
           </p>
           <div class="flex-gap-10">
-            <button type="button" class="btn-secondary flex-1" onclick="activarYProbarNotificaciones()">🔔 Activar Permisos y Programar Alarmas de Servicios</button>
+            <button type="button" class="btn-secondary flex-1" onclick="activarYProbarNotificaciones()">🔔 Activar
+              Permisos y Programar Alarmas de Servicios</button>
           </div>
         </div>
 
         <div class="config-actions-grid">
-          <button type="button" class="btn-primary btn-green" onclick="sincronizarDesdeSheets()">🔄 Leer Solapa Servicios (Sheets)</button>
-          <button type="button" class="btn-outline btn-outline-green" onclick="descargarRespaldoJSON()">📤 Exportar alfas.json</button>
-          <button type="button" class="btn-outline btn-outline-green" onclick="abrirSelectorImportarJSON()">📥 Importar alfas.json</button>
-          <button type="button" class="btn-outline" onclick="toggleBoxRespaldoDirecto()">📋 Ver / Pegar JSON Directo</button>
-          <input type="file" id="importarJson" title="Importar archivo alfas.json" class="display-none" accept=".json,application/json,text/plain,*/*" onchange="cargarAlfasJSONConfig(event)">
+          <button type="button" class="btn-primary btn-green" onclick="sincronizarDesdeSheets()">🔄 Leer Solapa
+            Servicios (Sheets)</button>
+          <button type="button" class="btn-outline btn-outline-green" onclick="descargarRespaldoJSON()">📤 Exportar
+            alfas.json</button>
+          <button type="button" class="btn-outline btn-outline-green" onclick="abrirSelectorImportarJSON()">📥 Importar
+            alfas.json</button>
+          <button type="button" class="btn-outline" onclick="toggleBoxRespaldoDirecto()">📋 Ver / Pegar JSON
+            Directo</button>
+          <input type="file" id="importarJson" title="Importar archivo alfas.json" class="display-none"
+            accept=".json,application/json,text/plain,*/*" onchange="cargarAlfasJSONConfig(event)">
         </div>
 
         <div id="boxRespaldoJsonDirecto" class="gmail-sync-box mt-10 display-none">
           <h4>📦 Respaldo / Restauración Directa de `alfas.json` (Android APK y Windows PC)</h4>
-          <p class="text-muted-sm">Si su gestor de archivos móvil bloquea extensiones `.json`, puede copiar el texto exportado aquí o pegar su respaldo y tocar <b>Restaurar desde Texto JSON</b>.</p>
-          <textarea id="textareaRespaldoJsonDirecto" rows="5" placeholder='Pegue aquí el contenido de alfas.json...' style="font-family:monospace; font-size:0.74rem; margin-bottom:8px;"></textarea>
+          <p class="text-muted-sm">Si su gestor de archivos móvil bloquea extensiones `.json`, puede copiar el texto
+            exportado aquí o pegar su respaldo y tocar <b>Restaurar desde Texto JSON</b>.</p>
+          <textarea id="textareaRespaldoJsonDirecto" rows="5" placeholder='Pegue aquí el contenido de alfas.json...'
+            style="font-family:monospace; font-size:0.74rem; margin-bottom:8px;"></textarea>
           <div class="flex-gap-10">
-            <button type="button" class="btn-primary flex-1" onclick="restaurarDesdeTextoJSONDirecto()">📥 Restaurar desde Texto JSON</button>
-            <button type="button" class="btn-outline" onclick="document.getElementById('boxRespaldoJsonDirecto').classList.add('display-none')">Cerrar</button>
+            <button type="button" class="btn-primary flex-1" onclick="restaurarDesdeTextoJSONDirecto()">📥 Restaurar
+              desde Texto JSON</button>
+            <button type="button" class="btn-outline"
+              onclick="document.getElementById('boxRespaldoJsonDirecto').classList.add('display-none')">Cerrar</button>
           </div>
         </div>
       </div>
@@ -299,7 +343,8 @@
         <span class="accordion-chevron">▶</span>
       </button>
       <div class="accordion-content-body">
-        <p class="text-muted-sm">Padrón oficial cargado con jerarquías. Agregue, edite o elimine efectivos policiales.</p>
+        <p class="text-muted-sm">Padrón oficial cargado con jerarquías. Agregue, edite o elimine efectivos policiales.
+        </p>
 
         <div class="form-group mb-8">
           <label for="nuevoPolicia">Apellido y Nombre</label>
@@ -324,7 +369,8 @@
           </select>
         </div>
 
-        <button type="button" id="btnAgregarPolicia" class="btn-secondary btn-full-xs mb-14" onclick="agregarPolicia()">+ Agregar Policía</button>
+        <button type="button" id="btnAgregarPolicia" class="btn-secondary btn-full-xs mb-14"
+          onclick="agregarPolicia()">+ Agregar Policía</button>
 
         <div id="editandoBannerPol" class="banner-edit">
           ✏️ Editando: <strong id="editandoNombrePol"></strong> — Modificá los campos y presioná <b>Actualizar</b>
@@ -337,7 +383,8 @@
             <button type="button" class="btn-outline btn-nowrap" onclick="modificarPolicia()">✏️ Editar</button>
           </div>
         </div>
-        <button type="button" class="btn-danger btn-full-xs" onclick="eliminarPolicia()">🗑️ Eliminar Policía Seleccionado</button>
+        <button type="button" class="btn-danger btn-full-xs" onclick="eliminarPolicia()">🗑️ Eliminar Policía
+          Seleccionado</button>
       </div>
     </div>
 
@@ -430,21 +477,25 @@
           </div>
         </div>
 
-        <button type="button" id="btnAgregarEmpresa" class="btn-primary btn-full-xs mb-12" onclick="agregarEmpresa()">+ Guardar Empresa</button>
+        <button type="button" id="btnAgregarEmpresa" class="btn-primary btn-full-xs mb-12" onclick="agregarEmpresa()">+
+          Guardar Empresa</button>
 
         <div id="editandoBanner" class="banner-edit">
-          ✏️ Editando empresa: <strong id="editandoNombre"></strong> — Modificá los campos y presioná <b>Actualizar Empresa</b>
+          ✏️ Editando empresa: <strong id="editandoNombre"></strong> — Modificá los campos y presioná <b>Actualizar
+            Empresa</b>
         </div>
 
         <div class="form-group mb-6">
           <label for="listaEmpresas">Empresas Registradas</label>
           <div class="flex-center-gap-10">
-            <select id="listaEmpresas" title="Empresas registradas" class="flex-1" onchange="verTurnosEmpresa()"></select>
+            <select id="listaEmpresas" title="Empresas registradas" class="flex-1"
+              onchange="verTurnosEmpresa()"></select>
             <button type="button" class="btn-outline btn-modificar" onclick="modificarEmpresa()">✏️ Editar</button>
           </div>
         </div>
         <div id="infoTurnos" class="info-turnos"></div>
-        <button type="button" class="btn-danger btn-full-xs" onclick="eliminarEmpresa()">🗑️ Eliminar Empresa Seleccionada</button>
+        <button type="button" class="btn-danger btn-full-xs" onclick="eliminarEmpresa()">🗑️ Eliminar Empresa
+          Seleccionada</button>
       </div>
     </div>
   </div>
