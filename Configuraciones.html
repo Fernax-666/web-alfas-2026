@@ -15,17 +15,17 @@
   <link rel="apple-touch-icon" href="img/icons/p1_icon_3.png">
   <!-- SheetJS (XLSX) para generar el archivo físico de 4 solapas (servicios, POLICIA, EMPRESAS, TARIFAS) compatible con Google Sheets / Drive -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="css/styles.css?v=27">
-  <script src="js/utils/helpers.js?v=27"></script>
-  <script src="js/services/calculator.js?v=27"></script>
-  <script src="js/services/database.js?v=27"></script>
-  <script src="js/services/storage.js?v=27"></script>
-  <script src="js/services/cloudSync.js?v=27"></script>
-  <script src="js/services/exporter.js?v=27"></script>
-  <script src="js/services/platformPc.js?v=27"></script>
-  <script src="js/services/platformApk.js?v=27"></script>
-  <script src="js/services/notifications.js?v=27"></script>
-  <script src="js/configuraciones.js?v=27"></script>
+  <link rel="stylesheet" href="css/styles.css?v=28">
+  <script src="js/utils/helpers.js?v=28"></script>
+  <script src="js/services/calculator.js?v=28"></script>
+  <script src="js/services/database.js?v=28"></script>
+  <script src="js/services/storage.js?v=28"></script>
+  <script src="js/services/cloudSync.js?v=28"></script>
+  <script src="js/services/exporter.js?v=28"></script>
+  <script src="js/services/platformPc.js?v=28"></script>
+  <script src="js/services/platformApk.js?v=28"></script>
+  <script src="js/services/notifications.js?v=28"></script>
+  <script src="js/configuraciones.js?v=28"></script>
 </head>
 
 <body>
@@ -240,16 +240,10 @@
           </div>
 
           <div class="flex-gap-10">
-            <button type="button" class="btn-primary flex-1" onclick="vincularCuentaGmailYCrearSheet()">🔗 1. Vincular Gmail, Fijar Policía Predefinido y Sincronizar 4 Solapas en Sheets</button>
-            <button type="button" class="btn-indigo flex-1" id="btnAutenticarPermisosGoogle" onclick="ejecutarRastreoYDiagnosticoRealSheet()">🔎 2. Rastrear y Verificar Dónde se Guarda el Archivo (Local vs Google Drive)</button>
+            <button type="button" class="btn-primary flex-1" id="btnUnificadoGmailCloud" onclick="vincularRastrearYChequearServidorUnificado()">🔗 Vincular Gmail, Rastrear y Verificar + Chequear Servidor (Todo en 1)</button>
           </div>
           <div class="flex-gap-10">
-            <button type="button" class="btn-secondary flex-1" onclick="verificarYCrearEstructuraSheetGmail()">✅ 3. Chequear Servidor Activo y Sincronizar Estructura (4 Solapas)</button>
-            <button type="button" class="btn-outline flex-1" id="btnExportarArchivoSheetDrive" onclick="exportarYGuardarArchivoGoogleSheets4Solapas()">📊 4. Crear y Subir Archivo `Web_Alfas_2026_ferna.psn.eu.xlsx` (4 Solapas) a Google Drive</button>
-          </div>
-          <div class="flex-gap-10">
-            <button type="button" class="btn-outline flex-1" id="btnAbrirGoogleDriveSheet" onclick="abrirArchivoEnGoogleDrive(true)">📂 5. Buscar Planilla Original (`alfas_rec`) en Google Drive</button>
-            <button type="button" class="btn-outline flex-1" onclick="copiarCodigoAppsScriptAutoCreacion()">📋 6. Copiar Código Apps Script (Para Auto-Crear Archivos Nuevos en Drive)</button>
+            <button type="button" class="btn-outline flex-1" id="btnAbrirGoogleDriveSheet" onclick="abrirArchivoEnGoogleDrive(true)">📂 Abrir Planilla en Google Drive</button>
             <button type="button" id="btnDesvincularGmail" class="btn-outline display-none" onclick="desvincularCuentaGmail()">Desvincular</button>
           </div>
 
@@ -264,13 +258,15 @@
         </div>
 
         <div class="gmail-sync-box mb-14">
-          <h4>🔔 Notificaciones Automáticas y Sincronización de Turnos</h4>
+          <h4>🔔 Notificaciones Automáticas y Alarmas de Ingreso/Cierre de Servicio</h4>
           <p class="text-muted-sm">
-            • <b>Lectura automática de Base de Datos:</b> 3 veces al día (08:00, 14:00 y 20:00 hs) buscando cambios nuevos.<br>
-            • <b>Alerta de Servicio Designado:</b> 1 día antes del turno envía 2 alertas diarias (09:00 y 20:00 hs) y posiciona el calendario en la fecha del servicio.
+            • <b>Alarma 1 Minuto Antes de Ingresar al Svc Adicional:</b> Con mensaje y sonido: <i>"recuerda de agendarte por la aplicacion de adicionales (foto)"</i>.<br>
+            • <b>Alarma 1 Minuto Antes de Terminar el Svc Adicional:</b> Con mensaje y sonido: <i>"recuerda de cerrar la aplicación de adicionales (foto)"</i>.<br>
+            • <b>Horarios Contemplados:</b> <code>07:00 a 15:00</code>, <code>15:00 a 23:00</code>, <code>23:00 a 07:00</code>, <code>06:00 a 14:00</code>, <code>14:00 a 22:00</code> y <code>22:00 a 06:00</code> (dividido en 2 tramos: <code>22:00 a 23:59</code> y <code>00:00 a 06:00</code>).<br>
+            • <b>Alerta 24h Antes y Lectura de Base de Datos:</b> 3 lecturas diarias (08:00, 14:00, 20:00 hs) y 2 alertas el día previo (09:00 y 20:00 hs).
           </p>
           <div class="flex-gap-10">
-            <button type="button" class="btn-secondary flex-1" onclick="activarYProbarNotificaciones()">🔔 Activar Permisos y Verificar Servicios Próximos</button>
+            <button type="button" class="btn-secondary flex-1" onclick="activarYProbarNotificaciones()">🔔 Activar Permisos y Programar Alarmas de Servicios</button>
           </div>
         </div>
 

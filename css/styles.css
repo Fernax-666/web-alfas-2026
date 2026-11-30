@@ -152,9 +152,22 @@ p.subtitle {
 .system-status-bar {
     display: flex;
     align-items: center;
+    justify-content: center;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 5px;
     margin-top: 3px;
+    max-width: 100%;
+}
+
+.system-status-bar .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: calc(25% - 4px);
+    min-width: 0;
 }
 
 .card {
@@ -1073,14 +1086,24 @@ html[data-theme="dark"] .upcoming-service-banner {
     }
 
     .system-status-bar {
+        display: flex;
+        flex-wrap: wrap;
         justify-content: center;
-        gap: 4px;
+        align-items: center;
+        gap: 3px;
         margin-top: 1px;
+        width: 100%;
     }
 
     .system-status-bar .badge {
-        font-size: 0.6rem;
-        padding: 1px 6px;
+        font-size: 0.54rem;
+        padding: 1px 4px;
+        line-height: 1.25;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        flex: 0 1 auto;
+        max-width: 48%;
     }
 
     .stat-grid {

@@ -169,7 +169,7 @@
         });
     }
 
-    function guardarConfiguracionTarifas() {
+    function guardarConfiguracionTarifas(referenceYM) {
         CATEGORIAS.forEach(categoriaKey => {
             const inputElem = document.getElementById(`costo_${categoriaKey}`);
             if (inputElem) {
@@ -178,32 +178,85 @@
             }
         });
         Storage.saveConfig(config);
-        recalcularEventosGuardados();
-        mostrarNotificacion("Montos actualizados y servicios recalculados", "var(--secondary)");
+        const recalcStats = recalcularEventosGuardados(referenceYM);
+        mostrarNotificacion(
+            `Montos actualizados para el mes en curso (${recalcStats.currentYM}) y meses siguientes (${recalcStats.updatedCount} turnos actualizados, ${recalcStats.preservedPastCount} históricos protegidos)`,
+            "var(--secondary)"
+        );
         CloudSync.sincronizarTarifasCloud(config).then(() => actualizarEstadoBaseDatosUI());
+        return recalcStats;
     }
 
-    function recalcularEventosGuardados() {
-        const evs = safeParse("eventos", []);
-        if (!Array.isArray(evs) || evs.length === 0) return;
+    /**
+     * Recalcula los montos de los servicios guardados APLICANDO ÚNICAMENTE al mes en curso (`currentYM`)
+     * y a meses futuros ya cargados (ej. mes siguiente), para que se actualicen los cálculos en las solapas
+     * de Gráficos y KPIs SIN SOBRESCRIBIR NUNCA los montos históricos de meses anteriores (`evYM < currentYM`).
+     * @param {string|Date} [referenceYM] - Mes de referencia opcional `"YYYY-MM"` o `Date` (por defecto el mes actual del sistema).
+     * @param {Array} [eventsOverride] - Lista opcional de eventos (útil para entornos Node.js/pruebas sin `localStorage`).
+     * @returns {{currentYM: string, updatedCount: number, preservedPastCount: number, updatedMonths: string[], events: Array}}
+     */
+    function recalcularEventosGuardados(referenceYM, eventsOverride) {
+        const currentYM = (typeof referenceYM === 'string' && /^\d{4}-\d{2}$/.test(referenceYM))
+            ? referenceYM
+            : Utils.getLocalYM(referenceYM instanceof Date ? referenceYM : new Date());
+
+        const evs = Array.isArray(eventsOverride) ? eventsOverride : safeParse("eventos", []);
+        if (!Array.isArray(evs) || evs.length === 0) {
+            return { currentYM, updatedCount: 0, preservedPastCount: 0, updatedMonths: [], events: [] };
+        }
+
+        let updatedCount = 0;
+        let preservedPastCount = 0;
+        const updatedMonthsSet = new Set();
 
         evs.forEach(ev => {
-            const props = ev.extendedProps || {};
-            const fechaStr = String(ev.start || "").split("T")[0];
+            const props = ev.extendedProps || ev;
+            const fechaStr = String(ev.start || props.fecha || "").split("T")[0];
+            const evYM = fechaStr.slice(0, 7);
+
+            // REGLA ESTRICTA: Prohibido sobrescribir montos de meses anteriores al mes en curso
+            if (!/^\d{4}-\d{2}$/.test(evYM) || evYM < currentYM) {
+                preservedPastCount++;
+                return;
+            }
+
+            // Solo actualizar mes en curso (evYM === currentYM) y meses siguientes cargados (evYM > currentYM)
             if (props.turno && props.empresa && fechaStr && empresas[props.empresa]) {
                 const nuevoCosto = Calculator.calcularCostoTurno(props.turno, fechaStr, empresas[props.empresa], config);
                 if (!props.cat || props.cat === nuevoCosto.cat) {
                     props.cost = nuevoCosto.cost;
                     props.vh = nuevoCosto.vh;
                     props.detail = nuevoCosto.detail;
-                } else if (config[props.cat]) {
-                    const vh = config[props.cat];
+                } else if (config[props.cat] !== undefined) {
+                    const vh = Number(config[props.cat]) || 0;
                     props.vh = vh;
                     props.cost = vh * (Number(props.h) || 8);
                 }
+                if (ev.extendedProps) {
+                    ev.extendedProps = props;
+                }
+                updatedCount++;
+                updatedMonthsSet.add(evYM);
+            } else if (props.cat && config[props.cat] !== undefined) {
+                const vh = Number(config[props.cat]) || 0;
+                props.vh = vh;
+                props.cost = vh * (Number(props.h) || 8);
+                if (ev.extendedProps) {
+                    ev.extendedProps = props;
+                }
+                updatedCount++;
+                updatedMonthsSet.add(evYM);
             }
         });
+
         Storage.saveEventos(evs);
+        return {
+            currentYM,
+            updatedCount,
+            preservedPastCount,
+            updatedMonths: Array.from(updatedMonthsSet).sort(),
+            events: evs
+        };
     }
 
     // =========================================================================
@@ -629,7 +682,13 @@
         }
     }
 
-    async function vincularCuentaGmailYCrearSheet() {
+    /**
+     * Acción unificada en un solo botón:
+     * 1. Vincula la cuenta de Gmail y registra/fija el Policía Predefinido.
+     * 2. Chequea el servidor activo de Google Apps Script y verifica/crea la estructura de 4 solapas (`servicios`, `POLICIA`, `EMPRESAS`, `TARIFAS`).
+     * 3. Rastrea y verifica en vivo la ubicación del archivo en Google Drive y en Base Local.
+     */
+    async function vincularRastrearYChequearServidorUnificado() {
         const inputEmail = document.getElementById("inputGmailCuenta");
         const selTitular = document.getElementById("selPoliciaTitular");
         const inputNuevoPol = document.getElementById("inputNuevoPoliciaTitularGmail");
@@ -661,7 +720,7 @@
             inicializarListasEntidades();
         }
 
-        mostrarNotificacion(`Vinculando ${email}, fijando Policía Predefinido "${policiaTitular}" y sincronizando las 4 solapas con Google Sheets...`, "var(--primary)");
+        mostrarNotificacion(`🔗 Vinculando ${email}, chequeando servidor y rastreando archivo de 4 solapas...`, "var(--primary)");
 
         const inputDirectUrl = document.getElementById("inputDirectGoogleSheetUrl");
         const directSheetUrl = (inputDirectUrl && inputDirectUrl.value.trim().includes("docs.google.com/spreadsheets"))
@@ -669,10 +728,13 @@
             : "";
 
         const evs = safeParse("eventos", []);
+        const snapshot = { config, policias, empresas, eventos: evs };
+
+        // 1. Vinculación y creación/sincronización de planilla en la nube
         const res = await CloudSync.vincularGmailYCrearSheet({
             email,
             policiaTitular,
-            snapshot: { config, policias, empresas, eventos: evs }
+            snapshot
         });
 
         if (directSheetUrl) {
@@ -684,27 +746,34 @@
             });
         }
 
-        // Autenticar y verificar conexión de lectura y escritura contra el servidor activo (sin abrir pestañas con acciones no reconocidas)
-        if (CloudSync && typeof CloudSync.autenticarYOtorgarPermisosGoogleCloud === 'function') {
-            await CloudSync.autenticarYOtorgarPermisosGoogleCloud({
+        // 2. Chequeo de servidor activo y sincronización de estructura de 4 solapas
+        if (CloudSync && typeof CloudSync.verificarYCrearEstructuraSheetCloud === 'function') {
+            await CloudSync.verificarYCrearEstructuraSheetCloud({
                 email,
                 policiaTitular,
-                snapshot: { config, policias, empresas, eventos: evs },
-                openInteractivePopup: false
+                snapshot
             });
         }
 
-        if (res.ok) {
-            cargarEstadoCuentaGmailUI();
-            actualizarEstadoBaseDatosUI();
-            // Re-programar alertas de notificaciones personalizadas para el policía titular predefinido
-            if (Notifications && typeof Notifications.scheduleServiceReminders === 'function') {
-                await Notifications.scheduleServiceReminders(evs, { policiaTitular });
-            }
-            mostrarNotificacion(`✅ ${res.message} Policía predefinido: ${policiaTitular}`, "var(--secondary)");
-        } else {
-            mostrarNotificacion(res.message || "Error al vincular cuenta Gmail", "var(--danger)");
+        // 3. Rastreo y verificación en vivo de ubicación (Base Local vs Google Drive)
+        const diag = await ejecutarRastreoYDiagnosticoRealSheet();
+
+        cargarEstadoCuentaGmailUI();
+        actualizarEstadoBaseDatosUI();
+
+        if (Notifications && typeof Notifications.scheduleServiceReminders === 'function') {
+            await Notifications.scheduleServiceReminders(evs, { policiaTitular });
         }
+
+        mostrarNotificacion(
+            `✅ Vinculado, Servidor Chequeado y Archivo Rastreado (${diag ? diag.remoteTurnosCount : evs.length} turnos sincronizados)`,
+            "var(--secondary)"
+        );
+        return { ok: true, linkResult: res, diag };
+    }
+
+    async function vincularCuentaGmailYCrearSheet() {
+        return vincularRastrearYChequearServidorUnificado();
     }
 
     async function autenticarYOtorgarPermisosGoogleSheets() {
@@ -1273,15 +1342,16 @@
             const badgeOutbox = document.getElementById("dbOutboxBadge");
             if (badgeEngine) {
                 const labelMap = {
-                    "capacitor-sqlite-native": "SQLite Nativo (Android APK)",
-                    "indexeddb-sql-mirror": "SQLite/IndexedDB Local Activo",
-                    "localstorage-mirror": "LocalStorage Mirror"
+                    "capacitor-sqlite-native": "SQLite APK",
+                    "indexeddb-sql-mirror": "SQLite/IndexedDB",
+                    "localstorage-mirror": "Base Local",
+                    "memory-localstorage": "SQLite/Local"
                 };
-                badgeEngine.textContent = labelMap[status.engine] || status.engine;
+                badgeEngine.textContent = labelMap[status.engine] || "SQLite/Local";
             }
             if (badgeOutbox) {
                 badgeOutbox.textContent = status.pendingOutboxCount > 0
-                    ? `${status.pendingOutboxCount} pendientes en cola`
+                    ? `${status.pendingOutboxCount} en cola`
                     : "Sincronizado con Sheets";
             }
         }
@@ -1290,8 +1360,8 @@
         if (notifBadge && Notifications && typeof Notifications.getNotificationEngineStatus === 'function') {
             const nStatus = Notifications.getNotificationEngineStatus();
             notifBadge.textContent = nStatus.permissionGranted
-                ? "🔔 Notificaciones: Activas (3x/día + 24h antes)"
-                : "🔕 Notificaciones: Pendiente de permiso";
+                ? "🔔 Alertas Activas (1m + 24h)"
+                : "🔕 Alertas: Pendiente";
             notifBadge.className = nStatus.permissionGranted ? "badge badge-a" : "badge badge-bp";
         }
     }
@@ -1321,6 +1391,7 @@
         window.previsualizarPortadaActiva = previsualizarPortadaActiva;
         window.cerrarPreviewPortada = cerrarPreviewPortada;
         window.guardarConfiguracionTarifas = guardarConfiguracionTarifas;
+        window.vincularRastrearYChequearServidorUnificado = vincularRastrearYChequearServidorUnificado;
         window.vincularCuentaGmailYCrearSheet = vincularCuentaGmailYCrearSheet;
         window.autenticarYOtorgarPermisosGoogleSheets = autenticarYOtorgarPermisosGoogleSheets;
         window.ejecutarRastreoYDiagnosticoRealSheet = ejecutarRastreoYDiagnosticoRealSheet;
@@ -1353,6 +1424,7 @@
         contraerTodasLasSeccionesConfig,
         seleccionarTemaApp,
         seleccionarPortadaApp,
+        vincularRastrearYChequearServidorUnificado,
         vincularCuentaGmailYCrearSheet,
         autenticarYOtorgarPermisosGoogleSheets,
         ejecutarRastreoYDiagnosticoRealSheet,

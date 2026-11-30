@@ -38,7 +38,7 @@
         if (typeof window !== 'undefined' && window.AlfaUtils) return window.AlfaUtils;
         try {
             if (typeof require === 'function') return require('../utils/helpers.js');
-        } catch (_) {}
+        } catch (_) { }
         return { sanitizeForSpreadsheet: (v) => v, isValidGmailAddress: () => true };
     }
 
@@ -46,7 +46,7 @@
         if (typeof window !== 'undefined' && window.AlfaDatabase) return window.AlfaDatabase;
         try {
             if (typeof require === 'function') return require('./database.js');
-        } catch (_) {}
+        } catch (_) { }
         return null;
     }
 
@@ -240,7 +240,7 @@
                                 serverReachable = true;
                             }
                         }
-                    } catch (_) {}
+                    } catch (_) { }
 
                     // Sondear si el Google Apps Script publicado ya fue actualizado con soporte de `createOrBindGmailSheet`
                     try {
@@ -258,7 +258,7 @@
                                 autoCreateSupportedOnServer = true;
                             }
                         }
-                    } catch (_) {}
+                    } catch (_) { }
                 }
             }
         } catch (err) {
@@ -313,7 +313,7 @@
             try {
                 const rawEvs = JSON.parse(localStorage.getItem("eventos") || "[]");
                 if (Array.isArray(rawEvs)) localTurnosCount = rawEvs.length;
-            } catch (_) {}
+            } catch (_) { }
         }
 
         let remoteSheetReachable = false;
@@ -338,7 +338,7 @@
                         }
                     }
                 }
-            } catch (_) {}
+            } catch (_) { }
 
             // 2. Sondear si el script remoto soporta `createOrBindGmailSheet` (creación automática de archivo nuevo en Drive)
             try {
@@ -356,7 +356,7 @@
                         realCloudSheetName = probeJson.sheetName || requestedFileName;
                     }
                 }
-            } catch (_) {}
+            } catch (_) { }
 
             // 3. Probar escritura real en las solapas (`TARIFAS`, `POLICIA`, `EMPRESAS`)
             try {
@@ -388,10 +388,10 @@
         const diagnosticSummary = newFileCreatedInDrive
             ? `🟢 ARCHIVO NUEVO CREADO EN GOOGLE DRIVE: "${realCloudSheetName}" (${detectedSheetUrl}) con las 4 solapas activas.`
             : `🔎 DIAGNÓSTICO REAL DE RASTREO:\n` +
-              `1️⃣ El nombre "${requestedFileName}" está guardado LOCALMENTE en la app como perfil de ${cleanEmail}.\n` +
-              `2️⃣ Tu servidor de Google Apps Script NO crea un archivo nuevo con ese nombre porque su código publicado solo tiene las funciones originales (getServicios, addServicio, syncTarifas, syncPolicias, syncEmpresas).\n` +
-              `3️⃣ En la NUBE (Google Drive), tus datos SÍ se están guardando dentro de tu planilla original "${realCloudSheetName}", que actualmente tiene ${remoteTurnosCount} turnos registrados en la solapa "servicios" y sincroniza "POLICIA", "EMPRESAS" y "TARIFAS".\n` +
-              `4️⃣ Para tener el archivo "${requestedFileName}.xlsx" con las 4 solapas en tu Google Drive, toca el Botón 4 (Generar y Guardar Archivo en Google Drive) o actualiza el código de tu Apps Script.`;
+            `1️⃣ El nombre "${requestedFileName}" está guardado LOCALMENTE en la app como perfil de ${cleanEmail}.\n` +
+            `2️⃣ Tu servidor de Google Apps Script NO crea un archivo nuevo con ese nombre porque su código publicado solo tiene las funciones originales (getServicios, addServicio, syncTarifas, syncPolicias, syncEmpresas).\n` +
+            `3️⃣ En la NUBE (Google Drive), tus datos SÍ se están guardando dentro de tu planilla original "${realCloudSheetName}", que actualmente tiene ${remoteTurnosCount} turnos registrados en la solapa "servicios" y sincroniza "POLICIA", "EMPRESAS" y "TARIFAS".\n` +
+            `4️⃣ Para tener el archivo "${requestedFileName}.xlsx" con las 4 solapas en tu Google Drive, toca el Botón 4 (Generar y Guardar Archivo en Google Drive) o actualiza el código de tu Apps Script.`;
 
         return {
             ok: true,

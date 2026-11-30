@@ -1531,8 +1531,13 @@ function actualizarEstadoBaseDatosUI() {
     if (gmailBadge && CloudSync && typeof CloudSync.getLinkedGmailAccount === 'function') {
         const acc = CloudSync.getLinkedGmailAccount();
         if (acc && acc.email) {
-            const polTag = acc.policiaTitular ? ` • 👮 ${acc.policiaTitular}` : '';
-            gmailBadge.textContent = `☁️ ${acc.email}${polTag}`;
+            const shortUser = acc.email.split('@')[0];
+            const shortPol = acc.policiaTitular
+                ? (Utils.abreviarNombrePolicia ? Utils.abreviarNombrePolicia(acc.policiaTitular) : acc.policiaTitular)
+                : '';
+            const polTag = shortPol ? `•${shortPol}` : '';
+            gmailBadge.textContent = `☁️ ${shortUser}${polTag}`;
+            gmailBadge.title = `${acc.email}${acc.policiaTitular ? ' • ' + acc.policiaTitular : ''}`;
             gmailBadge.classList.remove("display-none");
         } else {
             gmailBadge.classList.add("display-none");
