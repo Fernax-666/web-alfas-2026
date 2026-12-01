@@ -3,14 +3,14 @@
  * @description Service Worker Offline-First para soporte PWA y caché de activos en móvil/PC.
  */
 
-const CACHE_NAME = 'alfas-caminera-v29';
+const CACHE_NAME = 'alfas-caminera-v30';
 const ASSETS_TO_CACHE = [
     './',
     './index.html',
     './Configuraciones.html',
     './Precarton_Adcionales.html',
     './manifest.webmanifest',
-    './css/styles.css?v=29',
+    './css/styles.css?v=30',
     './img/portada_1.jpg',
     './img/portada_2.jpg',
     './img/portada_03.jpg',
@@ -35,18 +35,18 @@ const ASSETS_TO_CACHE = [
     './img/icons/p4_icon_3.png',
     './img/icons/p4_icon_4.png',
     './img/icons/p4_icon_5.png',
-    './js/utils/helpers.js?v=29',
-    './js/services/calculator.js?v=29',
-    './js/services/database.js?v=29',
-    './js/services/storage.js?v=29',
-    './js/services/cloudSync.js?v=29',
-    './js/services/exporter.js?v=29',
-    './js/services/platformPc.js?v=29',
-    './js/services/platformApk.js?v=29',
-    './js/services/notifications.js?v=29',
-    './js/scripts.js?v=29',
-    './js/configuraciones.js?v=29',
-    './js/precarton.js?v=29'
+    './js/utils/helpers.js?v=30',
+    './js/services/calculator.js?v=30',
+    './js/services/database.js?v=30',
+    './js/services/storage.js?v=30',
+    './js/services/cloudSync.js?v=30',
+    './js/services/exporter.js?v=30',
+    './js/services/platformPc.js?v=30',
+    './js/services/platformApk.js?v=30',
+    './js/services/notifications.js?v=30',
+    './js/scripts.js?v=30',
+    './js/configuraciones.js?v=30',
+    './js/precarton.js?v=30'
 ];
 
 self.addEventListener('install', (event) => {

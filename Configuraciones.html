@@ -3,10 +3,8 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport"
-    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#2563eb">
-  <title>Configuraciones | Web Alfas 2026</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Configuraciones | Alfas</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,17 +14,17 @@
   <link rel="apple-touch-icon" href="img/icons/p1_icon_3.png">
   <!-- SheetJS (XLSX) para generar el archivo físico de 4 solapas (servicios, POLICIA, EMPRESAS, TARIFAS) compatible con Google Sheets / Drive -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="css/styles.css?v=29">
-  <script src="js/utils/helpers.js?v=29"></script>
-  <script src="js/services/calculator.js?v=29"></script>
-  <script src="js/services/database.js?v=29"></script>
-  <script src="js/services/storage.js?v=29"></script>
-  <script src="js/services/cloudSync.js?v=29"></script>
-  <script src="js/services/exporter.js?v=29"></script>
-  <script src="js/services/platformPc.js?v=29"></script>
-  <script src="js/services/platformApk.js?v=29"></script>
-  <script src="js/services/notifications.js?v=29"></script>
-  <script src="js/configuraciones.js?v=29"></script>
+  <link rel="stylesheet" href="css/styles.css?v=30">
+  <script src="js/utils/helpers.js?v=30"></script>
+  <script src="js/services/calculator.js?v=30"></script>
+  <script src="js/services/database.js?v=30"></script>
+  <script src="js/services/storage.js?v=30"></script>
+  <script src="js/services/cloudSync.js?v=30"></script>
+  <script src="js/services/exporter.js?v=30"></script>
+  <script src="js/services/platformPc.js?v=30"></script>
+  <script src="js/services/platformApk.js?v=30"></script>
+  <script src="js/services/notifications.js?v=30"></script>
+  <script src="js/configuraciones.js?v=30"></script>
 </head>
 
 <body>
@@ -194,7 +192,7 @@
           <p class="text-muted-sm">Al vincular su cuenta Gmail, la aplicación crea el archivo de Google Sheets asociado
             a su correo activo para guardar todos sus registros en la nube.</p>
 
-          <div id="gmailCuentaActivaBanner" class="banner-edit mb-10" style="display:none;">
+          <div id="gmailCuentaActivaBanner" class="banner-edit mb-10">
             ☁️ Cuenta Gmail Activa (Perfil Local): <strong id="lblGmailVinculado"></strong> — Identificador: <b
               id="lblSheetVinculada"></b><br>
             👮 Policía Predefinido (Calendario y Alertas 24hs): <strong id="lblPoliciaTitularVinculado"></strong><br>
@@ -202,17 +200,16 @@
               vs Google Drive)...</strong>
           </div>
 
-          <div id="gmailSheetVerifyBox" class="banner-edit mb-10"
-            style="display:none; background:#f0fdf4; border-color:#86efac; color:#166534;">
-            <span id="lblEstadoEstructuraSheet">🟢 Rastreo de Archivo: pulse <b>Vincular Gmail, Rastrear y Verificar + Chequear Servidor</b> para verificar dónde se guarda en la nube y en local.</span>
+          <div id="gmailSheetVerifyBox" class="banner-edit gmail-verify-box mb-10">
+            <span id="lblEstadoEstructuraSheet">🟢 Rastreo de Archivo: pulse <b>Vincular Gmail, Rastrear y Verificar +
+                Chequear Servidor</b> para verificar dónde se guarda en la nube y en local.</span>
           </div>
 
           <!-- PANEL DE RASTREO EN VIVO: MUESTRA DÓNDE SE GUARDAN LOS DATOS (LOCAL vs GOOGLE SHEETS REMOTO) Y LOS ÚLTIMOS REGISTROS EN LA NUBE -->
-          <div id="panelRastreoRealGoogleSheets" class="gmail-sync-box mb-10 display-none"
-            style="background:var(--bg-card); border:1.5px solid var(--primary);">
-            <h4 style="color:var(--primary); margin-bottom:6px;">🔎 Resultado del Rastreo Real (Base Local vs Google
+          <div id="panelRastreoRealGoogleSheets" class="gmail-sync-box gmail-trace-panel mb-10 display-none">
+            <h4 class="gmail-trace-title">🔎 Resultado del Rastreo Real (Base Local vs Google
               Drive / Google Sheets)</h4>
-            <div id="cuerpoRastreoRealGoogleSheets" style="font-size:0.78rem; line-height:1.45;"></div>
+            <div id="cuerpoRastreoRealGoogleSheets" class="gmail-trace-body"></div>
           </div>
 
           <div class="grid-2col">
@@ -229,9 +226,8 @@
           </div>
 
           <!-- Formulario integrado para crear nuevo Policía Titular al vincular el correo Gmail -->
-          <div id="boxCrearPoliciaTitularGmail" class="gmail-sync-box mb-10"
-            style="background:rgba(37, 99, 235, 0.06); border:1.5px dashed var(--primary);">
-            <h4 style="font-size:0.84rem; margin-bottom:6px; color:var(--primary);">👮 Crear / Registrar Policía Titular
+          <div id="boxCrearPoliciaTitularGmail" class="gmail-sync-box gmail-new-police-box mb-10">
+            <h4 class="gmail-new-police-title">👮 Crear / Registrar Policía Titular
               de este Correo (Predefinido en Calendario y Alertas)</h4>
             <div class="grid-2col">
               <div class="form-group mb-6">
@@ -271,14 +267,14 @@
           </div>
 
           <!-- Panel Práctico: Pegar link directo de tu archivo Google Sheets y Código de Apps Script por si deseas actualizar tu backend -->
-          <div class="gmail-sync-box mt-10" style="background:var(--bg-card);">
-            <label for="inputDirectGoogleSheetUrl" style="font-size:0.78rem; color:var(--primary);">🔗 Link Directo a tu
+          <div class="gmail-sync-box gmail-card-surface mt-10">
+            <label for="inputDirectGoogleSheetUrl" class="text-primary-sm">🔗 Link Directo a tu
               Planilla de Google Sheets (Opcional — si pegas aquí el enlace
               `https://docs.google.com/spreadsheets/d/...`, el botón "Abrir" abrirá tu hoja directamente):</label>
-            <div class="flex-gap-10" style="margin-top:4px;">
+            <div class="flex-gap-10 mt-4">
               <input type="url" id="inputDirectGoogleSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/..."
-                style="flex:1; font-size:0.78rem;">
-              <button type="button" class="btn-outline" style="white-space:nowrap;"
+                class="gmail-direct-url-input">
+              <button type="button" class="btn-outline btn-nowrap"
                 onclick="guardarUrlDirectaGoogleSheet()">💾 Guardar Link</button>
             </div>
           </div>
@@ -322,7 +318,7 @@
           <p class="text-muted-sm">Si su gestor de archivos móvil bloquea extensiones `.json`, puede copiar el texto
             exportado aquí o pegar su respaldo y tocar <b>Restaurar desde Texto JSON</b>.</p>
           <textarea id="textareaRespaldoJsonDirecto" rows="5" placeholder='Pegue aquí el contenido de alfas.json...'
-            style="font-family:monospace; font-size:0.74rem; margin-bottom:8px;"></textarea>
+            class="json-backup-textarea"></textarea>
           <div class="flex-gap-10">
             <button type="button" class="btn-primary flex-1" onclick="restaurarDesdeTextoJSONDirecto()">📥 Restaurar
               desde Texto JSON</button>
@@ -396,7 +392,8 @@
         <span class="accordion-chevron">▶</span>
       </button>
       <div class="accordion-content-body">
-        <p class="text-muted-sm">Consulte las empresas registradas o utilice el formulario inferior para agregar o editar empresas, turnos horarios y datos de contacto.</p>
+        <p class="text-muted-sm">Consulte las empresas registradas o utilice el formulario inferior para agregar o
+          editar empresas, turnos horarios y datos de contacto.</p>
 
         <!-- 1. EMPRESAS REGISTRADAS (PRIMERO) -->
         <div class="form-group mb-6">
@@ -411,7 +408,7 @@
         <button type="button" class="btn-danger btn-full-xs mb-14" onclick="eliminarEmpresa()">🗑️ Eliminar Empresa
           Seleccionada</button>
 
-        <hr style="border:none; border-top:1px solid var(--border); margin: 12px 0;">
+        <hr class="section-divider">
 
         <!-- 2. FORMULARIO DE ALTA / EDICIÓN DE EMPRESA -->
         <div id="editandoBanner" class="banner-edit">

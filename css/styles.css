@@ -670,6 +670,7 @@ table.compact-history-table tr:last-child td {
     width: 100%;
     height: 100%;
     background: rgba(15, 23, 42, 0.6);
+    -webkit-backdrop-filter: blur(2px);
     backdrop-filter: blur(2px);
     display: none;
     align-items: center;
@@ -724,6 +725,128 @@ body.pdf-mode .event-past-month { opacity: 1 !important; }
 .btn-indigo { background: #4f46e5; color: #fff; }
 .btn-outline-green { background: #f0fdf4; border-color: #16a34a; color: #166534; }
 .display-none { display: none !important; }
+.hidden-init { display: none; }
+.w-100 { width: 100%; }
+.mt-4 { margin-top: 4px; }
+.mt-0 { margin-top: 0; }
+.mb-2 { margin-bottom: 2px; }
+.p-10 { padding: 10px; }
+.text-danger { color: var(--danger); }
+.text-primary-sm { font-size: 0.78rem; color: var(--primary); }
+.btn-nowrap { white-space: nowrap; }
+.select-min-130 { min-width: 130px; }
+.select-min-95 { min-width: 95px; }
+.modal-confirm-sm { max-width: 380px; text-align: center; }
+.modal-confirm-text { font-size: 0.88rem; margin-bottom: 16px; line-height: 1.45; }
+
+/* Bloques de Rastreo, Gmail y Formularios en Configuraciones (sin estilos inline) */
+.gmail-verify-box {
+    background: #f0fdf4;
+    border-color: #86efac;
+    color: #166534;
+}
+
+.gmail-trace-panel {
+    background: var(--bg-card);
+    border: 1.5px solid var(--primary);
+}
+
+.gmail-trace-title {
+    color: var(--primary);
+    margin-bottom: 6px;
+}
+
+.gmail-trace-body {
+    font-size: 0.78rem;
+    line-height: 1.45;
+}
+
+.gmail-new-police-box {
+    background: rgba(37, 99, 235, 0.06);
+    border: 1.5px dashed var(--primary);
+}
+
+.gmail-new-police-title {
+    font-size: 0.84rem;
+    margin-bottom: 6px;
+    color: var(--primary);
+}
+
+.gmail-card-surface {
+    background: var(--bg-card);
+}
+
+.gmail-direct-url-input {
+    flex: 1;
+    font-size: 0.78rem;
+}
+
+.json-backup-textarea {
+    font-family: monospace;
+    font-size: 0.74rem;
+    margin-bottom: 8px;
+}
+
+.section-divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 12px 0;
+}
+
+/* Utilidades Precartón (sin estilos inline) */
+.precarton-days-hint {
+    font-size: 0.76rem;
+    font-weight: 700;
+}
+
+.btn-compact-sm {
+    min-height: 30px !important;
+    padding: 4px 8px !important;
+    font-size: 0.72rem !important;
+}
+
+.precarton-capture-bar {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--border);
+}
+
+.select-compact-sm {
+    min-height: 34px !important;
+    font-size: 0.75rem !important;
+    padding: 4px 8px !important;
+}
+
+.precarton-preview-wrap {
+    margin-bottom: 12px;
+    text-align: center;
+}
+
+.precarton-preview-img {
+    max-width: 100%;
+    max-height: 240px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+}
+
+.precarton-img-viewer-body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #0f172a;
+    padding: 6px;
+}
+
+.precarton-img-viewer-full {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: 6px;
+}
+
+.pdf-viewer-bottombar-single {
+    grid-template-columns: 1fr;
+}
 .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 6px; }
 .margin-0 { margin: 0 !important; }
 .flex-center-gap-10 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -799,6 +922,7 @@ body.pdf-mode .event-past-month { opacity: 1 !important; }
     left: 20px;
     right: 20px;
     background: rgba(15, 23, 42, 0.82);
+    -webkit-backdrop-filter: blur(6px);
     backdrop-filter: blur(6px);
     padding: 12px 16px;
     border-radius: 12px;

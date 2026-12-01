@@ -3,8 +3,7 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#2563eb">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -36,17 +35,17 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
   <!-- Custom Styles & Modular Scripts -->
-  <link rel="stylesheet" href="css/styles.css?v=29">
-  <script src="js/utils/helpers.js?v=29"></script>
-  <script src="js/services/calculator.js?v=29"></script>
-  <script src="js/services/database.js?v=29"></script>
-  <script src="js/services/storage.js?v=29"></script>
-  <script src="js/services/cloudSync.js?v=29"></script>
-  <script src="js/services/exporter.js?v=29"></script>
-  <script src="js/services/platformPc.js?v=29"></script>
-  <script src="js/services/platformApk.js?v=29"></script>
-  <script src="js/services/notifications.js?v=29"></script>
-  <script src="js/scripts.js?v=29"></script>
+  <link rel="stylesheet" href="css/styles.css?v=30">
+  <script src="js/utils/helpers.js?v=30"></script>
+  <script src="js/services/calculator.js?v=30"></script>
+  <script src="js/services/database.js?v=30"></script>
+  <script src="js/services/storage.js?v=30"></script>
+  <script src="js/services/cloudSync.js?v=30"></script>
+  <script src="js/services/exporter.js?v=30"></script>
+  <script src="js/services/platformPc.js?v=30"></script>
+  <script src="js/services/platformApk.js?v=30"></script>
+  <script src="js/services/notifications.js?v=30"></script>
+  <script src="js/scripts.js?v=30"></script>
 </head>
 
 <body data-mobile-tab="agenda">
@@ -139,8 +138,8 @@
               <span id="subtituloGraficoHorarios" class="badge badge-ho">Grupos Horarios</span>
             </div>
             <div class="flex-center-gap-10">
-              <select id="filtroMesHorariosDashboard" title="Filtrar Distribución de Grupos Horarios por Mes" class="select-auto" style="min-width:130px;" onchange="calcularResumen()"></select>
-              <select id="filtroEmpresaHorariosDashboard" title="Filtrar Distribución de Grupos Horarios por Empresa" class="select-auto" style="min-width:130px;" onchange="calcularResumen()"></select>
+              <select id="filtroMesHorariosDashboard" title="Filtrar Distribución de Grupos Horarios por Mes" class="select-auto select-min-130" onchange="calcularResumen()"></select>
+              <select id="filtroEmpresaHorariosDashboard" title="Filtrar Distribución de Grupos Horarios por Empresa" class="select-auto select-min-130" onchange="calcularResumen()"></select>
             </div>
           </div>
           <div class="chart-wrapper">
@@ -179,7 +178,7 @@
               <span id="subtituloGraficoAnual" class="badge badge-b">Año / Mes Comparado</span>
             </div>
             <div class="flex-center-gap-10">
-              <select id="filtroMesAnualDashboard" title="Seleccionar Mes específico o Todos los meses del Año en Gráfico 2" class="select-auto" style="min-width:130px;" onchange="calcularResumen()">
+              <select id="filtroMesAnualDashboard" title="Seleccionar Mes específico o Todos los meses del Año en Gráfico 2" class="select-auto select-min-130" onchange="calcularResumen()">
                 <option value="">Todos los meses (Anual)</option>
                 <option value="01">Enero</option>
                 <option value="02">Febrero</option>
@@ -194,7 +193,7 @@
                 <option value="11">Noviembre</option>
                 <option value="12">Diciembre</option>
               </select>
-              <select id="filtroAnioDashboard" title="Seleccionar Año para Gráfico 2 y Tabla de Resumen" class="select-auto" style="min-width:95px;" onchange="calcularResumen()"></select>
+              <select id="filtroAnioDashboard" title="Seleccionar Año para Gráfico 2 y Tabla de Resumen" class="select-auto select-min-95" onchange="calcularResumen()"></select>
             </div>
           </div>
           <div class="chart-wrapper">
@@ -350,10 +349,10 @@
 
   <!-- MODAL DE CONFIRMACIÓN DE ELIMINACIÓN DE TURNO ADICIONAL (COMPATIBLE 100% CON ANDROID APK Y WINDOWS PC) -->
   <div id="modalConfirmarEliminarServicio" class="modal-overlay">
-    <div class="modal" style="max-width:380px; text-align:center;">
+    <div class="modal modal-confirm-sm">
       <span class="close-modal" onclick="cerrarModal('modalConfirmarEliminarServicio')">&times;</span>
-      <h3 class="mb-10" style="color:var(--danger);">🗑️ Eliminar Turno Adicional</h3>
-      <p id="textoConfirmarEliminarServicio" style="font-size:0.88rem; margin-bottom:16px; line-height:1.45;">
+      <h3 class="mb-10 text-danger">🗑️ Eliminar Turno Adicional</h3>
+      <p id="textoConfirmarEliminarServicio" class="modal-confirm-text">
         ¿Confirma que desea eliminar este servicio adicional de la lista y del calendario?
       </p>
       <div class="grid-2col">
