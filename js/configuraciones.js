@@ -1278,15 +1278,86 @@
         }
     }
 
+    /**
+     * Copia y sube toda la base de datos local (TARIFAS, POLICIA, EMPRESAS y servicios)
+     * hacia las 4 solapas ya creadas del archivo Google Sheets vinculado a la cuenta Gmail activa.
+     * Se ejecuta automáticamente al importar `alfas.json` cuando hay un Gmail vinculado,
+     * o de forma manual desde el botón "☁️ Subir Base Local a Google Sheets (4 Solapas)".
+     * @param {{silentNoAccount?: boolean}} [opts]
+     */
+    async function subirBaseLocalCompletaAGoogleSheets({ silentNoAccount = false } = {}) {
+        const hasCloud = CloudSync && typeof CloudSync.hasLinkedPersonalCloudAccount === 'function'
+            ? CloudSync.hasLinkedPersonalCloudAccount()
+            : false;
+
+        if (!hasCloud) {
+            if (!silentNoAccount) {
+                mostrarNotificacion("Primero vincule su correo de Gmail en la parte superior para subir los datos a su Google Sheets", "var(--warning)");
+            }
+            return { ok: false, skippedNoAccount: true };
+        }
+
+        const btnSubir = document.getElementById("btnSubirBaseLocalANubeSheets");
+        const boxProgreso = document.getElementById("progresoSubidaNubeSheets");
+        const textoOriginalBtn = btnSubir ? btnSubir.textContent : "";
+
+        if (btnSubir) {
+            btnSubir.disabled = true;
+            btnSubir.textContent = "⏳ Subiendo 4 solapas a Google Sheets...";
+        }
+        if (boxProgreso) {
+            boxProgreso.style.display = "block";
+            boxProgreso.classList.remove("display-none");
+            boxProgreso.textContent = "☁️ Preparando copia de seguridad local hacia las 4 solapas de tu Google Sheets...";
+        }
+
+        const evs = safeParse("eventos", []);
+        const res = await CloudSync.subirSnapshotCompletoAGoogleSheets({
+            config,
+            policias,
+            empresas,
+            eventos: Array.isArray(evs) ? evs : [],
+            onProgress: (info) => {
+                if (boxProgreso && info && info.message) {
+                    boxProgreso.textContent = info.message;
+                }
+            }
+        });
+
+        if (btnSubir) {
+            btnSubir.disabled = false;
+            btnSubir.textContent = textoOriginalBtn || "☁️ Subir Base Local a Google Sheets (4 Solapas)";
+        }
+
+        if (res && res.ok) {
+            if (boxProgreso) {
+                boxProgreso.textContent = res.message;
+            }
+            cargarEstadoCuentaGmailUI();
+            actualizarEstadoBaseDatosUI();
+            mostrarNotificacion(res.message, "var(--secondary)");
+        } else {
+            if (boxProgreso) {
+                boxProgreso.textContent = (res && res.message) || "No se pudo completar la subida a Google Sheets";
+            }
+            mostrarNotificacion((res && res.message) || "Error al subir datos a Google Sheets", "var(--danger)");
+        }
+
+        return res;
+    }
+
     function cargarAlfasJSONConfig(evt) {
         const inputEl = (evt && evt.target) ? evt.target : document.getElementById("importarJson");
         const file = (inputEl && inputEl.files) ? inputEl.files[0] : null;
         if (!file) return;
         const reader = new FileReader();
-        reader.onload = function (e) {
+        reader.onload = async function (e) {
             const res = parseAndRestoreAlfasJson(e.target.result);
             mostrarNotificacion(res.message, res.ok ? "var(--secondary)" : "var(--danger)");
             if (inputEl) inputEl.value = "";
+            if (res.ok && CloudSync && typeof CloudSync.hasLinkedPersonalCloudAccount === 'function' && CloudSync.hasLinkedPersonalCloudAccount()) {
+                await subirBaseLocalCompletaAGoogleSheets({ silentNoAccount: true });
+            }
         };
         reader.onerror = function () {
             mostrarNotificacion("No se pudo leer el archivo seleccionado", "var(--danger)");
@@ -1303,13 +1374,16 @@
         }
     }
 
-    function restaurarDesdeTextoJSONDirecto() {
+    async function restaurarDesdeTextoJSONDirecto() {
         const txtDirect = document.getElementById("textareaRespaldoJsonDirecto");
         if (!txtDirect || !txtDirect.value.trim()) {
             return mostrarNotificacion("Pegue el contenido de alfas.json en el cuadro primero", "var(--warning)");
         }
         const res = parseAndRestoreAlfasJson(txtDirect.value);
         mostrarNotificacion(res.message, res.ok ? "var(--secondary)" : "var(--danger)");
+        if (res.ok && CloudSync && typeof CloudSync.hasLinkedPersonalCloudAccount === 'function' && CloudSync.hasLinkedPersonalCloudAccount()) {
+            await subirBaseLocalCompletaAGoogleSheets({ silentNoAccount: true });
+        }
     }
 
     function toggleBoxRespaldoDirecto() {
@@ -1443,6 +1517,7 @@
         window.abrirSelectorImportarJSON = abrirSelectorImportarJSON;
         window.restaurarDesdeTextoJSONDirecto = restaurarDesdeTextoJSONDirecto;
         window.toggleBoxRespaldoDirecto = toggleBoxRespaldoDirecto;
+        window.subirBaseLocalCompletaAGoogleSheets = subirBaseLocalCompletaAGoogleSheets;
         window.sincronizarDesdeSheets = sincronizarDesdeSheets;
         document.addEventListener('DOMContentLoaded', init);
     }
@@ -1467,6 +1542,7 @@
         recalcularEventosGuardados,
         buildAlfasBackupPayload,
         descargarRespaldoJSON,
-        parseAndRestoreAlfasJson
+        parseAndRestoreAlfasJson,
+        subirBaseLocalCompletaAGoogleSheets
     };
 }));

@@ -1,4 +1,4 @@
-﻿# ==============================================================================
+# ==============================================================================
 # Script Automatizado de Generación de APK Android (Capacitor + Gradle)
 # Sistema de Gestión de Servicios Adicionales (Alfas)
 # Nota: Soporta ejecución desde Google Drive File Stream (G:\) compilando

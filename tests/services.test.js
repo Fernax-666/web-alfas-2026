@@ -96,12 +96,27 @@ async function runTestSuite() {
     assertEqual(mockEvents[0].extendedProps.cost, 80000, "El costo histórico del mes anterior (2026-10) permanece intacto en $80.000");
     assertEqual(mockEvents[1].extendedProps.cost === 120000 && mockEvents[2].extendedProps.cost === 120000, true, "Los costos del mes en curso (2026-11) y mes siguiente (2026-12) se actualizaron a $120.000");
 
-    // 5. Sección 3: Un solo botón unificado y eliminación del botón Crear y Subir Archivo .xlsx
+    // 5. Sección 3: Un solo botón unificado, botón manual de subida de alfas.json a Google Sheets (4 solapas) y eliminación del botón .xlsx
     assertEqual(
         configHtml.includes('id="btnUnificadoGmailCloud"') &&
         configHtml.includes('vincularRastrearYChequearServidorUnificado()'),
         true,
         "Configuraciones.html utiliza un único botón unificado para Vinculación, Rastrear/Verificar y Chequear Servidor"
+    );
+    assertEqual(
+        configHtml.includes('id="btnSubirBaseLocalANubeSheets"') &&
+        configHtml.includes('subirBaseLocalCompletaAGoogleSheets()') &&
+        configHtml.includes('id="progresoSubidaNubeSheets"'),
+        true,
+        "Configuraciones.html incluye el botón manual y barra de progreso para subir el backup local/alfas.json a las 4 solapas de Google Sheets"
+    );
+    assertEqual(typeof CloudSync.subirSnapshotCompletoAGoogleSheets, 'function', "CloudSync expone subirSnapshotCompletoAGoogleSheets para copiar y subir las 4 solapas a la nube");
+    const uploadNoAcc = await CloudSync.subirSnapshotCompletoAGoogleSheets({ config: { A: 15000 }, policias: [], empresas: {}, eventos: [] });
+    assertEqual(uploadNoAcc.ok, false, "subirSnapshotCompletoAGoogleSheets exige cuenta Gmail vinculada y nunca escribe en ninguna base madre");
+    assertEqual(
+        CloudSync.buildServicioCloudKey({ start: "2026-11-27", extendedProps: { empresa: "PALADINI", policia: "Olivera Fernando", turno: "07-15" } }),
+        "2026-11-27__PALADINI__OLIVERA FERNANDO__07-15",
+        "buildServicioCloudKey normaliza correctamente la clave de servicio para evitar duplicados al subir alfas.json"
     );
     assertEqual(
         configHtml.includes('id="btnExportarArchivoSheetDrive"') ||

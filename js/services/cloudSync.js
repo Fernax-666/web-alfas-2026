@@ -851,6 +851,207 @@
         }
     }
 
+    /**
+     * Construye una clave normalizada única de servicio para evitar duplicados al subir
+     * registros de `alfas.json` / Base Local hacia la solapa `servicios` de Google Sheets.
+     * @param {Object} item
+     * @returns {string}
+     */
+    function buildServicioCloudKey(item) {
+        const props = (item && item.extendedProps) ? item.extendedProps : (item || {});
+        const rawFecha = item && item.start ? item.start : (props.fecha || "");
+        const fecha = String(rawFecha || "").split("T")[0].trim();
+        const empresa = String(props.empresa || "").trim().toUpperCase();
+        const policia = String(props.policia || "").trim().toUpperCase();
+        const turno = String(props.turno || "").trim();
+        return `${fecha}__${empresa}__${policia}__${turno}`;
+    }
+
+    /**
+     * Copia y sube de forma segura (sanitizada y sin duplicados) toda la información local
+     * (por ejemplo recién importada desde `alfas.json`) hacia las 4 solapas ya creadas
+     * (`TARIFAS`, `POLICIA`, `EMPRESAS` y `servicios`) del archivo Google Sheets vinculado al Gmail activo.
+     * @param {{
+     *   config?: Object,
+     *   policias?: Array,
+     *   empresas?: Object,
+     *   eventos?: Array,
+     *   onProgress?: (info: {phase: string, current: number, total: number, message: string}) => void
+     * }} params
+     * @returns {Promise<{
+     *   ok: boolean,
+     *   ownerEmail: string,
+     *   sheetName: string,
+     *   uploadedTarifas: boolean,
+     *   uploadedPolicias: boolean,
+     *   uploadedEmpresas: boolean,
+     *   uploadedServicios: number,
+     *   skippedDuplicates: number,
+     *   totalLocalServicios: number,
+     *   message: string
+     * }>}
+     */
+    async function subirSnapshotCompletoAGoogleSheets({ config = {}, policias = [], empresas = {}, eventos = [], onProgress } = {}) {
+        const notify = typeof onProgress === 'function' ? onProgress : () => {};
+        const acc = getLinkedGmailAccount();
+        const ownerEmail = getActiveOwnerEmail();
+        const sheetName = (acc && acc.sheetName) ? acc.sheetName : (ownerEmail ? `Web_Alfas_2026_${ownerEmail.split('@')[0]}` : "");
+
+        if (!hasLinkedPersonalCloudAccount()) {
+            return {
+                ok: false,
+                ownerEmail: "",
+                sheetName: "",
+                uploadedTarifas: false,
+                uploadedPolicias: false,
+                uploadedEmpresas: false,
+                uploadedServicios: 0,
+                skippedDuplicates: 0,
+                totalLocalServicios: Array.isArray(eventos) ? eventos.length : 0,
+                message: "Primero vincule su correo de Gmail en la sección superior para crear su archivo de Google Sheets en la nube."
+            };
+        }
+
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            return {
+                ok: false,
+                ownerEmail,
+                sheetName,
+                uploadedTarifas: false,
+                uploadedPolicias: false,
+                uploadedEmpresas: false,
+                uploadedServicios: 0,
+                skippedDuplicates: 0,
+                totalLocalServicios: Array.isArray(eventos) ? eventos.length : 0,
+                message: "Sin conexión a Internet. Conéctese para subir su respaldo local a Google Sheets."
+            };
+        }
+
+        // 1. Asegurar que la planilla personal y sus 4 solapas existan en el Google Drive del Gmail vinculado
+        notify({ phase: 'init', current: 0, total: 4, message: `Verificando 4 solapas en "${sheetName}"...` });
+        if (typeof fetch !== 'undefined') {
+            try {
+                const initPayload = encodeURIComponent(JSON.stringify({
+                    action: "createOrBindGmailSheet",
+                    email: ownerEmail,
+                    ownerEmail,
+                    sheetName
+                }));
+                const initRes = await fetch(`${getEndpointUrl()}?data=${initPayload}`);
+                if (initRes && initRes.ok) {
+                    const initJson = await initRes.json();
+                    if (initJson && initJson.ok && initJson.sheetUrl) {
+                        saveLinkedGmailAccount({
+                            ...acc,
+                            sheetUrl: initJson.sheetUrl,
+                            sheetName: initJson.sheetName || sheetName,
+                            cloudCreated: true,
+                            autoCreateSupportedOnServer: true
+                        });
+                    }
+                }
+            } catch (_) { }
+        }
+
+        // 2. Subir solapa TARIFAS
+        notify({ phase: 'tarifas', current: 1, total: 4, message: '☁️ Subiendo solapa TARIFAS...' });
+        const uploadedTarifas = (config && typeof config === 'object' && Object.keys(config).length > 0)
+            ? await sincronizarTarifasCloud(config)
+            : true;
+
+        // 3. Subir solapa POLICIA
+        notify({ phase: 'policias', current: 2, total: 4, message: `☁️ Subiendo solapa POLICIA (${Array.isArray(policias) ? policias.length : 0} efectivos)...` });
+        const uploadedPolicias = Array.isArray(policias)
+            ? await sincronizarPoliciasCloud(policias)
+            : true;
+
+        // 4. Subir solapa EMPRESAS
+        notify({ phase: 'empresas', current: 3, total: 4, message: `☁️ Subiendo solapa EMPRESAS (${empresas ? Object.keys(empresas).length : 0} empresas)...` });
+        const uploadedEmpresas = (empresas && typeof empresas === 'object')
+            ? await sincronizarEmpresasCloud(empresas)
+            : true;
+
+        // 5. Subir solapa servicios sin duplicar registros ya existentes en la nube
+        const localEventos = Array.isArray(eventos) ? eventos : [];
+        const existingKeys = new Set();
+        try {
+            const remoteServicios = await obtenerServiciosCloud();
+            if (Array.isArray(remoteServicios)) {
+                remoteServicios.forEach(rs => {
+                    const k = buildServicioCloudKey(rs);
+                    if (k && !k.startsWith('__')) existingKeys.add(k);
+                });
+            }
+        } catch (_) { }
+
+        const pendingServicios = [];
+        let skippedDuplicates = 0;
+
+        localEventos.forEach(ev => {
+            const props = (ev && ev.extendedProps) ? ev.extendedProps : (ev || {});
+            const fecha = String((ev && ev.start) || props.fecha || "").split("T")[0].trim();
+            if (!fecha || !props.empresa || !props.policia) return;
+
+            const key = buildServicioCloudKey({
+                fecha,
+                empresa: props.empresa,
+                policia: props.policia,
+                turno: props.turno || ""
+            });
+            if (existingKeys.has(key)) {
+                skippedDuplicates++;
+                return;
+            }
+            existingKeys.add(key);
+            pendingServicios.push({
+                fecha,
+                empresa: String(props.empresa || ""),
+                policia: String(props.policia || ""),
+                turno: String(props.turno || ""),
+                categoria: String(props.cat || props.categoria || "A"),
+                hora: Number(props.h || props.hora || 8),
+                costo: Number(props.cost || props.costo || 0)
+            });
+        });
+
+        let uploadedServicios = 0;
+        const BATCH_SIZE = 4;
+        for (let i = 0; i < pendingServicios.length; i += BATCH_SIZE) {
+            const batch = pendingServicios.slice(i, i + BATCH_SIZE);
+            notify({
+                phase: 'servicios',
+                current: Math.min(i + batch.length, pendingServicios.length),
+                total: pendingServicios.length,
+                message: `☁️ Copiando solapa servicios a Google Sheets (${Math.min(i + batch.length, pendingServicios.length)} / ${pendingServicios.length})...`
+            });
+            const results = await Promise.all(batch.map(srv => registrarServicioCloud(srv)));
+            uploadedServicios += results.filter(Boolean).length;
+        }
+
+        const totalRemoteNow = skippedDuplicates + uploadedServicios;
+        saveLinkedGmailAccount({
+            ...getLinkedGmailAccount(),
+            remoteTurnosCount: totalRemoteNow,
+            verifiedAt: new Date().toISOString()
+        });
+
+        const msgResumen = `✅ Subida completa a "${sheetName}": TARIFAS, POLICIA (${Array.isArray(policias) ? policias.length : 0}), EMPRESAS (${empresas ? Object.keys(empresas).length : 0}) y servicios (${uploadedServicios} nuevos${skippedDuplicates > 0 ? `, ${skippedDuplicates} ya existentes` : ''}).`;
+        notify({ phase: 'done', current: pendingServicios.length, total: pendingServicios.length, message: msgResumen });
+
+        return {
+            ok: true,
+            ownerEmail,
+            sheetName,
+            uploadedTarifas: Boolean(uploadedTarifas),
+            uploadedPolicias: Boolean(uploadedPolicias),
+            uploadedEmpresas: Boolean(uploadedEmpresas),
+            uploadedServicios,
+            skippedDuplicates,
+            totalLocalServicios: localEventos.length,
+            message: msgResumen
+        };
+    }
+
     return {
         GOOGLE_SHEET_URL: DEFAULT_GOOGLE_SHEET_URL,
         SHEET_STRUCTURE_SCHEMA,
@@ -866,6 +1067,8 @@
         buildInteractiveGoogleAuthUrl,
         abrirArchivoSheetEnGoogleDrive,
         sanitizePayloadForSheets,
+        buildServicioCloudKey,
+        subirSnapshotCompletoAGoogleSheets,
         sincronizarTarifasCloud,
         sincronizarPoliciasCloud,
         sincronizarEmpresasCloud,
