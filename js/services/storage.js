@@ -16,11 +16,17 @@
 }(typeof self !== 'undefined' ? self : this, function () {
 
     const CATEGORIAS = ["A", "AP", "B", "BP", "E", "HE", "HO"];
-    const MASTER_DATA_VERSION_KEY = "alfa_clean_start_v31";
+    const MASTER_DATA_VERSION_KEY = "alfa_clean_start_v33";
 
-    // Arranque desde cero: todas las categorías tarifarias inician en 0 listas para configurar
+    // Tarifas horarias vigentes actualizadas (arranque limpio sin policías, empresas ni turnos precargados)
     const defaultConfig = {
-        A: 0, AP: 0, B: 0, BP: 0, E: 0, HE: 0, HO: 0
+        A: 15427.35,
+        AP: 17475.92,
+        B: 17475.92,
+        BP: 19279.49,
+        E: 12163.40,
+        HE: 5956.53,
+        HO: 8121.36
     };
 
     // Arranque desde cero: sin policías ni empresas precargados
@@ -53,10 +59,13 @@
         let rawConfig = safeParse(storageObj, "config_alfas", null);
         let config = { ...defaultConfig };
         if (rawConfig && typeof rawConfig === 'object' && !Array.isArray(rawConfig)) {
-            CATEGORIAS.forEach(cat => {
-                const val = Number(rawConfig[cat]);
-                config[cat] = (Number.isFinite(val) && val >= 0) ? val : 0;
-            });
+            const hasNonZeroRate = CATEGORIAS.some(cat => Number(rawConfig[cat]) > 0);
+            if (hasNonZeroRate) {
+                CATEGORIAS.forEach(cat => {
+                    const val = Number(rawConfig[cat]);
+                    config[cat] = (Number.isFinite(val) && val > 0) ? val : defaultConfig[cat];
+                });
+            }
         }
 
         let policiasRaw = safeParse(storageObj, "policias", defaultPolicias);

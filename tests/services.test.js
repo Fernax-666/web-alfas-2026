@@ -59,10 +59,14 @@ async function runTestSuite() {
     assertEqual(webManifest.name === "Alfas" && webManifest.short_name === "Alfas", true, "manifest.webmanifest define el nombre corto y principal en 'Alfas'");
     assertEqual(workflowYml.includes('<string name="app_name">Alfas</string>'), true, "El workflow de compilación Android fija el nombre del ícono en 'Alfas'");
 
-    // 3. Arranque limpio desde cero y desvinculación total de la base de datos madre `alfas_rec.gsheet`
+    // 3. Arranque limpio desde cero (0 policías, 0 empresas, 0 turnos), tarifas vigentes actualizadas y desvinculación total de alfas_rec.gsheet
     assertEqual(Storage.defaultPolicias, [], "Arranque desde cero: 0 policías precargados por defecto");
     assertEqual(Storage.defaultEmpresas, {}, "Arranque desde cero: 0 empresas precargadas por defecto");
-    assertEqual(Storage.defaultConfig, { A: 0, AP: 0, B: 0, BP: 0, E: 0, HE: 0, HO: 0 }, "Arranque desde cero: todas las tarifas inician en 0");
+    assertEqual(
+        Storage.defaultConfig,
+        { A: 15427.35, AP: 17475.92, B: 17475.92, BP: 19279.49, E: 12163.40, HE: 5956.53, HO: 8121.36 },
+        "Tarifas por defecto actualizadas a los montos vigentes (A: 15427.35, AP: 17475.92, B: 17475.92, BP: 19279.49, E: 12163.40, HE: 5956.53, HO: 8121.36)"
+    );
     assertEqual(Scripts.defaultEventos, [], "Arranque desde cero: 0 turnos precargados en el calendario");
     assertEqual(CloudSync.hasLinkedPersonalCloudAccount(), false, "Sin correo vinculado, la app inicia desvinculada de la nube");
     const cloudInitial = await CloudSync.obtenerServiciosCloud();
@@ -181,6 +185,20 @@ async function runTestSuite() {
     );
     const hasObsoleteButtonRefs = /Botón\s+[346]\b/.test(configHtml) || /Botón\s+[346]\b/.test(configJs) || /Botón\s+[346]\b/.test(cloudSyncJs);
     assertEqual(hasObsoleteButtonRefs, false, "Los textos de rastreo y ayuda no mencionan botones eliminados (Botón 3, Botón 4 ni Botón 6)");
+    assertEqual(
+        configHtml.indexOf('id="btnUnificadoGmailCloud"') < configHtml.indexOf('id="btnSubirBaseLocalANubeSheets"') &&
+        configHtml.indexOf('id="btnSubirBaseLocalANubeSheets"') < configHtml.indexOf('activarYProbarNotificaciones()'),
+        true,
+        "En Sección 3: primero bloque Gmail, debajo los botones de Base de Datos/JSON y por último Notificaciones"
+    );
+    assertEqual(
+        configHtml.includes('id="btnAcercaDeAlfas"') &&
+        configHtml.includes('id="modalAcercaDeAlfas"') &&
+        configHtml.includes('Desarrollado por Fernando Olivera 2026') &&
+        configHtml.indexOf('id="btnAcercaDeAlfas"') > configHtml.indexOf('id="btnAgregarEmpresa"'),
+        true,
+        "Configuraciones.html incluye el ícono Acerca de ('Desarrollado por Fernando Olivera 2026') debajo de las 5 secciones contraídas"
+    );
     assertEqual(
         configHtml.indexOf('id="listaEmpresas"') > -1 &&
         configHtml.indexOf('id="nuevoEmpresa"') > -1 &&

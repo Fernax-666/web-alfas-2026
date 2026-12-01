@@ -14,17 +14,17 @@
   <link rel="apple-touch-icon" href="img/icons/p1_icon_3.png">
   <!-- SheetJS (XLSX) para generar el archivo físico de 4 solapas (servicios, POLICIA, EMPRESAS, TARIFAS) compatible con Google Sheets / Drive -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="css/styles.css?v=32">
-  <script src="js/utils/helpers.js?v=32"></script>
-  <script src="js/services/calculator.js?v=32"></script>
-  <script src="js/services/database.js?v=32"></script>
-  <script src="js/services/storage.js?v=32"></script>
-  <script src="js/services/cloudSync.js?v=32"></script>
-  <script src="js/services/exporter.js?v=32"></script>
-  <script src="js/services/platformPc.js?v=32"></script>
-  <script src="js/services/platformApk.js?v=32"></script>
-  <script src="js/services/notifications.js?v=32"></script>
-  <script src="js/configuraciones.js?v=32"></script>
+  <link rel="stylesheet" href="css/styles.css?v=33">
+  <script src="js/utils/helpers.js?v=33"></script>
+  <script src="js/services/calculator.js?v=33"></script>
+  <script src="js/services/database.js?v=33"></script>
+  <script src="js/services/storage.js?v=33"></script>
+  <script src="js/services/cloudSync.js?v=33"></script>
+  <script src="js/services/exporter.js?v=33"></script>
+  <script src="js/services/platformPc.js?v=33"></script>
+  <script src="js/services/platformApk.js?v=33"></script>
+  <script src="js/services/notifications.js?v=33"></script>
+  <script src="js/configuraciones.js?v=33"></script>
 </head>
 
 <body>
@@ -280,7 +280,38 @@
           </div>
         </div>
 
-        <div class="gmail-sync-box mb-14">
+        <div class="config-actions-grid mb-14">
+          <button type="button" id="btnSubirBaseLocalANubeSheets" class="btn-primary btn-indigo"
+            onclick="subirBaseLocalCompletaAGoogleSheets()">☁️ Subir Base Local a Google Sheets (4 Solapas)</button>
+          <button type="button" class="btn-primary btn-green" onclick="sincronizarDesdeSheets()">🔄 Leer Solapa
+            Servicios (Sheets)</button>
+          <button type="button" class="btn-outline btn-outline-green" onclick="descargarRespaldoJSON()">📤 Exportar
+            alfas.json</button>
+          <button type="button" class="btn-outline btn-outline-green" onclick="abrirSelectorImportarJSON()">📥 Importar
+            alfas.json</button>
+          <button type="button" class="btn-outline" onclick="toggleBoxRespaldoDirecto()">📋 Ver / Pegar JSON
+            Directo</button>
+          <input type="file" id="importarJson" title="Importar archivo alfas.json" class="display-none"
+            accept=".json,application/json,text/plain,*/*" onchange="cargarAlfasJSONConfig(event)">
+        </div>
+
+        <div id="progresoSubidaNubeSheets" class="banner-edit gmail-verify-box mb-14 display-none"></div>
+
+        <div id="boxRespaldoJsonDirecto" class="gmail-sync-box mb-14 display-none">
+          <h4>📦 Respaldo / Restauración Directa de `alfas.json` (Android APK y Windows PC)</h4>
+          <p class="text-muted-sm">Si su gestor de archivos móvil bloquea extensiones `.json`, puede copiar el texto
+            exportado aquí o pegar su respaldo y tocar <b>Restaurar desde Texto JSON</b>.</p>
+          <textarea id="textareaRespaldoJsonDirecto" rows="5" placeholder='Pegue aquí el contenido de alfas.json...'
+            class="json-backup-textarea"></textarea>
+          <div class="flex-gap-10">
+            <button type="button" class="btn-primary flex-1" onclick="restaurarDesdeTextoJSONDirecto()">📥 Restaurar
+              desde Texto JSON</button>
+            <button type="button" class="btn-outline"
+              onclick="document.getElementById('boxRespaldoJsonDirecto').classList.add('display-none')">Cerrar</button>
+          </div>
+        </div>
+
+        <div class="gmail-sync-box">
           <h4>🔔 Notificaciones Automáticas y Alarmas de Ingreso/Cierre de Servicio</h4>
           <p class="text-muted-sm">
             • <b>Alarma 1 Minuto Antes de Ingresar al Svc Adicional:</b> Con mensaje y sonido: <i>"recuerda de agendarte
@@ -297,37 +328,6 @@
           <div class="flex-gap-10">
             <button type="button" class="btn-secondary flex-1" onclick="activarYProbarNotificaciones()">🔔 Activar
               Permisos y Programar Alarmas de Servicios</button>
-          </div>
-        </div>
-
-        <div class="config-actions-grid">
-          <button type="button" id="btnSubirBaseLocalANubeSheets" class="btn-primary btn-indigo"
-            onclick="subirBaseLocalCompletaAGoogleSheets()">☁️ Subir Base Local a Google Sheets (4 Solapas)</button>
-          <button type="button" class="btn-primary btn-green" onclick="sincronizarDesdeSheets()">🔄 Leer Solapa
-            Servicios (Sheets)</button>
-          <button type="button" class="btn-outline btn-outline-green" onclick="descargarRespaldoJSON()">📤 Exportar
-            alfas.json</button>
-          <button type="button" class="btn-outline btn-outline-green" onclick="abrirSelectorImportarJSON()">📥 Importar
-            alfas.json</button>
-          <button type="button" class="btn-outline" onclick="toggleBoxRespaldoDirecto()">📋 Ver / Pegar JSON
-            Directo</button>
-          <input type="file" id="importarJson" title="Importar archivo alfas.json" class="display-none"
-            accept=".json,application/json,text/plain,*/*" onchange="cargarAlfasJSONConfig(event)">
-        </div>
-
-        <div id="progresoSubidaNubeSheets" class="banner-edit gmail-verify-box mt-10 display-none"></div>
-
-        <div id="boxRespaldoJsonDirecto" class="gmail-sync-box mt-10 display-none">
-          <h4>📦 Respaldo / Restauración Directa de `alfas.json` (Android APK y Windows PC)</h4>
-          <p class="text-muted-sm">Si su gestor de archivos móvil bloquea extensiones `.json`, puede copiar el texto
-            exportado aquí o pegar su respaldo y tocar <b>Restaurar desde Texto JSON</b>.</p>
-          <textarea id="textareaRespaldoJsonDirecto" rows="5" placeholder='Pegue aquí el contenido de alfas.json...'
-            class="json-backup-textarea"></textarea>
-          <div class="flex-gap-10">
-            <button type="button" class="btn-primary flex-1" onclick="restaurarDesdeTextoJSONDirecto()">📥 Restaurar
-              desde Texto JSON</button>
-            <button type="button" class="btn-outline"
-              onclick="document.getElementById('boxRespaldoJsonDirecto').classList.add('display-none')">Cerrar</button>
           </div>
         </div>
       </div>
@@ -501,6 +501,27 @@
         <button type="button" id="btnAgregarEmpresa" class="btn-primary btn-full-xs" onclick="agregarEmpresa()">+
           Guardar Empresa</button>
       </div>
+    </div>
+
+    <!-- ÍCONO "ACERCA DE" DEBAJO DE LAS PESTAÑAS CONTRAÍDAS -->
+    <div class="about-config-footer">
+      <button type="button" id="btnAcercaDeAlfas" class="about-icon-btn" onclick="abrirModalAcercaDe()"
+        title="Acerca de Alfas" aria-label="Acerca de Alfas">
+        <span class="about-icon-circle" aria-hidden="true">i</span>
+        <span class="about-icon-label">Acerca de</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL ACERCA DE -->
+  <div id="modalAcercaDeAlfas" class="modal-overlay" onclick="cerrarModalAcercaDe(event)">
+    <div class="modal modal-confirm-sm about-modal-card">
+      <span class="close-modal" onclick="cerrarModalAcercaDe()">&times;</span>
+      <img src="img/icons/p1_icon_3.png" alt="Logo Alfas" class="about-modal-logo" data-cover-app-icon>
+      <h3 class="about-modal-title">Acerca de Alfas</h3>
+      <p class="about-modal-author">Desarrollado por Fernando Olivera 2026</p>
+      <p class="about-modal-subtitle">Gestión de Servicios Adicionales • Alfas</p>
+      <button type="button" class="btn-primary btn-full-sm" onclick="cerrarModalAcercaDe()">Cerrar</button>
     </div>
   </div>
 

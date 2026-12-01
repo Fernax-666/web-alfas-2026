@@ -847,6 +847,91 @@ body.pdf-mode .event-past-month { opacity: 1 !important; }
 .pdf-viewer-bottombar-single {
     grid-template-columns: 1fr;
 }
+
+/* Botón/Ícono y Modal "Acerca de" en Centro de Configuraciones */
+.about-config-footer {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 36px 0 24px;
+}
+
+.about-icon-btn {
+    background: transparent;
+    border: none;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 18px;
+    border-radius: 14px;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: transform 0.18s ease, color 0.18s ease, background 0.18s ease;
+}
+
+.about-icon-btn:hover,
+.about-icon-btn:focus-visible {
+    color: var(--primary);
+    background: rgba(37, 99, 235, 0.08);
+    transform: translateY(-1px);
+}
+
+.about-icon-circle {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--primary), #1d4ed8);
+    color: #ffffff;
+    font-family: Georgia, serif;
+    font-size: 1.35rem;
+    font-weight: 700;
+    font-style: italic;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.32);
+}
+
+.about-icon-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+}
+
+.about-modal-card {
+    padding: 24px 20px;
+}
+
+.about-modal-logo {
+    width: 64px;
+    height: 64px;
+    border-radius: 14px;
+    object-fit: cover;
+    margin: 0 auto 12px;
+    display: block;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+}
+
+.about-modal-title {
+    margin-bottom: 8px;
+    color: var(--text-main);
+    font-size: 1.15rem;
+}
+
+.about-modal-author {
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: var(--primary);
+    margin-bottom: 6px;
+}
+
+.about-modal-subtitle {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-bottom: 16px;
+}
 .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 6px; }
 .margin-0 { margin: 0 !important; }
 .flex-center-gap-10 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

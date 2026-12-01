@@ -1468,6 +1468,17 @@
         }
     }
 
+    function abrirModalAcercaDe() {
+        const modal = document.getElementById("modalAcercaDeAlfas");
+        if (modal) modal.style.display = "flex";
+    }
+
+    function cerrarModalAcercaDe(evt) {
+        if (evt && evt.target && evt.target.id !== "modalAcercaDeAlfas") return;
+        const modal = document.getElementById("modalAcercaDeAlfas");
+        if (modal) modal.style.display = "none";
+    }
+
     function init() {
         if (typeof document === 'undefined') return;
         const activeTheme = Utils.applyTheme(Utils.getSavedTheme());
@@ -1519,6 +1530,8 @@
         window.toggleBoxRespaldoDirecto = toggleBoxRespaldoDirecto;
         window.subirBaseLocalCompletaAGoogleSheets = subirBaseLocalCompletaAGoogleSheets;
         window.sincronizarDesdeSheets = sincronizarDesdeSheets;
+        window.abrirModalAcercaDe = abrirModalAcercaDe;
+        window.cerrarModalAcercaDe = cerrarModalAcercaDe;
         document.addEventListener('DOMContentLoaded', init);
     }
 
