@@ -385,7 +385,13 @@
     function abrirModalCapturaFotoPrecarton(modo) {
         const inputId = modo === 'camera' ? 'inputCamaraPrecarton' : 'inputGaleriaPrecarton';
         const inputEl = document.getElementById(inputId);
-        if (inputEl) inputEl.click();
+        if (!inputEl) return;
+        if (modo === 'camera') {
+            inputEl.setAttribute('capture', 'environment');
+        } else {
+            inputEl.removeAttribute('capture');
+        }
+        inputEl.click();
     }
 
     function procesarImagenPrecartonSeleccionada(evt) {

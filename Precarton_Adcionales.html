@@ -459,8 +459,8 @@
     <div class="flex-wrap-gap-10 precarton-capture-bar">
       <button type="button" class="btn-primary btn-indigo flex-1" onclick="abrirModalCapturaFotoPrecarton('camera')">📷 Capturar Precartón (Cámara)</button>
       <button type="button" class="btn-outline flex-1" onclick="abrirModalCapturaFotoPrecarton('gallery')">🖼️ Elegir de Galería de Fotos</button>
-      <input type="file" id="inputCamaraPrecarton" accept="image/*" capture="environment" class="display-none" onchange="procesarImagenPrecartonSeleccionada(event)">
-      <input type="file" id="inputGaleriaPrecarton" accept="image/*" class="display-none" onchange="procesarImagenPrecartonSeleccionada(event)">
+      <input type="file" id="inputCamaraPrecarton" title="Capturar imagen del precartón desde la cámara" aria-label="Capturar imagen del precartón desde la cámara" accept="image/*" class="display-none" onchange="procesarImagenPrecartonSeleccionada(event)">
+      <input type="file" id="inputGaleriaPrecarton" title="Seleccionar imagen del precartón desde la galería" aria-label="Seleccionar imagen del precartón desde la galería" accept="image/*" class="display-none" onchange="procesarImagenPrecartonSeleccionada(event)">
     </div>
 
     <!-- IMAGEN 4: Barra de Precartones Cargados acomodada en 4 botones por línea (máximo 2 líneas) -->
