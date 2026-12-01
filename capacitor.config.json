@@ -1,6 +1,6 @@
 {
   "appId": "ar.gob.policiacaminera.alfas",
-  "appName": "Web Alfas 2026",
+  "appName": "Alfas",
   "webDir": "www",
   "bundledWebRuntime": false,
   "server": {

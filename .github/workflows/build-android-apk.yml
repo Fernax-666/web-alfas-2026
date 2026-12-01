@@ -1,4 +1,4 @@
-name: Build Android APK (Web Alfas 2026)
+name: Build Android APK (Alfas)
 
 on:
   workflow_dispatch:
@@ -43,6 +43,11 @@ jobs:
             npx cap add android
           fi
           npx cap sync android
+          # Garantizar que el nombre visible en el icono de Android al instalar sea exactamente "Alfas"
+          if [ -f "android/app/src/main/res/values/strings.xml" ]; then
+            sed -i 's|<string name="app_name">.*</string>|<string name="app_name">Alfas</string>|g' android/app/src/main/res/values/strings.xml
+            sed -i 's|<string name="title_activity_main">.*</string>|<string name="title_activity_main">Alfas</string>|g' android/app/src/main/res/values/strings.xml
+          fi
           for dir in android/app/src/main/res/mipmap-hdpi android/app/src/main/res/mipmap-mdpi android/app/src/main/res/mipmap-xhdpi android/app/src/main/res/mipmap-xxhdpi android/app/src/main/res/mipmap-xxxhdpi; do
             if [ -d "$dir" ]; then
               cp -f img/icons/p1_icon_3.png "$dir/ic_launcher.png" || true
@@ -60,5 +65,5 @@ jobs:
       - name: Upload Android APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Web-Alfas-2026-Android-APK
+          name: Alfas-Android-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk

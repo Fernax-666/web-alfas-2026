@@ -195,10 +195,11 @@
      * @param {Array} [eventsOverride] - Lista opcional de eventos (útil para entornos Node.js/pruebas sin `localStorage`).
      * @returns {{currentYM: string, updatedCount: number, preservedPastCount: number, updatedMonths: string[], events: Array}}
      */
-    function recalcularEventosGuardados(referenceYM, eventsOverride) {
+    function recalcularEventosGuardados(referenceYM, eventsOverride, configOverride) {
         const currentYM = (typeof referenceYM === 'string' && /^\d{4}-\d{2}$/.test(referenceYM))
             ? referenceYM
             : Utils.getLocalYM(referenceYM instanceof Date ? referenceYM : new Date());
+        const activeConfig = (configOverride && typeof configOverride === 'object') ? configOverride : config;
 
         const evs = Array.isArray(eventsOverride) ? eventsOverride : safeParse("eventos", []);
         if (!Array.isArray(evs) || evs.length === 0) {
@@ -222,13 +223,13 @@
 
             // Solo actualizar mes en curso (evYM === currentYM) y meses siguientes cargados (evYM > currentYM)
             if (props.turno && props.empresa && fechaStr && empresas[props.empresa]) {
-                const nuevoCosto = Calculator.calcularCostoTurno(props.turno, fechaStr, empresas[props.empresa], config);
+                const nuevoCosto = Calculator.calcularCostoTurno(props.turno, fechaStr, empresas[props.empresa], activeConfig);
                 if (!props.cat || props.cat === nuevoCosto.cat) {
                     props.cost = nuevoCosto.cost;
                     props.vh = nuevoCosto.vh;
                     props.detail = nuevoCosto.detail;
-                } else if (config[props.cat] !== undefined) {
-                    const vh = Number(config[props.cat]) || 0;
+                } else if (activeConfig[props.cat] !== undefined) {
+                    const vh = Number(activeConfig[props.cat]) || 0;
                     props.vh = vh;
                     props.cost = vh * (Number(props.h) || 8);
                 }
@@ -237,8 +238,8 @@
                 }
                 updatedCount++;
                 updatedMonthsSet.add(evYM);
-            } else if (props.cat && config[props.cat] !== undefined) {
-                const vh = Number(config[props.cat]) || 0;
+            } else if (props.cat && activeConfig[props.cat] !== undefined) {
+                const vh = Number(activeConfig[props.cat]) || 0;
                 props.vh = vh;
                 props.cost = vh * (Number(props.h) || 8);
                 if (ev.extendedProps) {
@@ -311,10 +312,10 @@
             const lblPermisos = document.getElementById("lblPermisosEscrituraBorradoSheet");
             if (lblPermisos) {
                 if (acc.autoCreateSupportedOnServer) {
-                    lblPermisos.textContent = `🟢 Archivo nuevo "${sheetTitle}" creado automáticamente en Google Drive`;
+                    lblPermisos.textContent = `🟢 Planilla personal "${sheetTitle}" creada automáticamente en Google Drive`;
                 } else {
-                    const countNube = acc.remoteTurnosCount !== undefined ? `${acc.remoteTurnosCount} turnos en nube` : "Sincronizado";
-                    lblPermisos.textContent = `💾 Perfil en Base Local + ☁️ Guardando en Planilla Maestra Google Sheets "alfas_rec" (${countNube})`;
+                    const countNube = acc.remoteTurnosCount !== undefined ? `${acc.remoteTurnosCount} turnos sincronizados` : "Sincronizado";
+                    lblPermisos.textContent = `💾 Base Local + ☁️ Planilla personal "${sheetTitle}" (${countNube})`;
                 }
             }
             const inputDirectUrl = document.getElementById("inputDirectGoogleSheetUrl");
@@ -443,7 +444,7 @@
      */
     async function ejecutarRastreoYDiagnosticoRealSheet() {
         const inputEmail = document.getElementById("inputGmailCuenta");
-        const email = inputEmail && inputEmail.value.trim() ? inputEmail.value.trim() : "ferna.psn.eu@gmail.com";
+        const email = inputEmail && inputEmail.value.trim() ? inputEmail.value.trim() : "";
         const panel = document.getElementById("panelRastreoRealGoogleSheets");
         const cuerpo = document.getElementById("cuerpoRastreoRealGoogleSheets");
 
@@ -477,7 +478,7 @@
                 : "Sin registros";
             const ubicacionDriveTxt = diag.newFileCreatedInDrive
                 ? `(ubicado en tu Google Drive)`
-                : `(ubicado en tu carpeta <code>bdd/alfas_rec.gsheet</code> o raíz de Google Drive)`;
+                : `(almacenamiento local independiente — vincula tu Gmail para crear tu planilla en Drive)`;
 
             cuerpo.innerHTML = `
                 <div style="margin-bottom:6px;">
@@ -1370,9 +1371,16 @@
                 badgeEngine.textContent = labelMap[status.engine] || "SQLite/Local";
             }
             if (badgeOutbox) {
-                badgeOutbox.textContent = status.pendingOutboxCount > 0
-                    ? `${status.pendingOutboxCount} en cola`
-                    : "Sincronizado con Sheets";
+                const hasPersonalCloud = CloudSync && typeof CloudSync.hasLinkedPersonalCloudAccount === 'function'
+                    ? CloudSync.hasLinkedPersonalCloudAccount()
+                    : false;
+                if (!hasPersonalCloud) {
+                    badgeOutbox.textContent = "Modo Local (Sin Nube)";
+                } else {
+                    badgeOutbox.textContent = status.pendingOutboxCount > 0
+                        ? `${status.pendingOutboxCount} en cola`
+                        : "Sincronizado con Sheets";
+                }
             }
         }
 

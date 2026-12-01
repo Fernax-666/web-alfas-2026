@@ -50,6 +50,15 @@ try {
     Write-Host "5. Sincronizando activos web y plugins SQLite hacia proyecto Android..." -ForegroundColor Cyan
     npx.cmd cap sync android
 
+    # Garantizar nombre visible "Alfas" en el ícono de Android
+    $StringsXmlPath = Join-Path $BuildDir "android\app\src\main\res\values\strings.xml"
+    if (Test-Path $StringsXmlPath) {
+        $xmlContent = Get-Content $StringsXmlPath -Raw
+        $xmlContent = $xmlContent -replace '<string name="app_name">.*?</string>', '<string name="app_name">Alfas</string>'
+        $xmlContent = $xmlContent -replace '<string name="title_activity_main">.*?</string>', '<string name="title_activity_main">Alfas</string>'
+        Set-Content -Path $StringsXmlPath -Value $xmlContent -Encoding UTF8
+    }
+
     if ($Mode -eq "sync-only") {
         Write-Host "Sincronización completada en: $BuildDir\android" -ForegroundColor Green
         exit 0
@@ -68,7 +77,7 @@ try {
                 $ApkPath = Join-Path $BuildDir "android\app\build\outputs\apk\debug\app-debug.apk"
             }
             if (Test-Path $ApkPath) {
-                $DestApk = Join-Path $WorkspaceDir "Gestion_Alfas_$Mode.apk"
+                $DestApk = Join-Path $WorkspaceDir "Alfas_$Mode.apk"
                 Copy-Item $ApkPath $DestApk -Force
                 Write-Host "APK generado y copiado exitosamente a: $DestApk" -ForegroundColor Green
             }

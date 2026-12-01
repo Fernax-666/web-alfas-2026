@@ -7,7 +7,7 @@
     "test": "node tests/services.test.js",
     "build": "node scripts/build-apk-assets.js",
     "build:web": "node scripts/build-apk-assets.js",
-    "cap:init": "npx cap init \"Web Alfas 2026\" ar.gob.policiacaminera.alfas --web-dir www",
+    "cap:init": "npx cap init \"Alfas\" ar.gob.policiacaminera.alfas --web-dir www",
     "cap:add:android": "npx cap add android",
     "cap:sync": "npm run build:web && npx cap sync android",
     "cap:open:android": "npx cap open android",

@@ -1,14 +1,13 @@
 /**
  * @file services.test.js
- * @description Suite de Pruebas Unitarias e Integración V15 para Gestión de Servicios Adicionales (Web Alfas 2026).
+ * @description Suite de Pruebas Unitarias e Integración V16 para Alfas (Gestión de Servicios Adicionales).
  * Verifica:
- *  1. Actualización de Montos (Tarifas): Recalcula únicamente el mes en curso y meses siguientes cargados (para actualizar Gráficos y KPIs) SIN sobrescribir nunca meses anteriores.
- *  2. Botón Unificado en 3. Base de Datos Local, Nube Gmail y Alertas (`vincularRastrearYChequearServidorUnificado`) y eliminación del botón `Crear y Subir Archivo .xlsx`.
- *  3. Regla de Alarma de Notificaciones (1 minuto antes del ingreso y 1 minuto antes del cierre del servicio adicional con mensaje y sonido):
- *     - Ingreso: "recuerda de agendarte por la aplicacion de adicionales (foto)"
- *     - Cierre: "recuerda de cerrar la aplicación de adicionales (foto)"
- *     - Horarios: 07:00 a 15:00, 15:00 a 23:00, 23:00 a 07:00, 06:00 a 14:00, 14:00 a 22:00, y 22:00 a 06:00 dividido en dos tramos (22:00 a 23:59 y 00:00 a 06:00).
- *  4. Etiquetas de estado (`.system-status-bar`) en 1 sola línea (máximo 2 líneas, hasta 4 etiquetas por línea) en Agenda, Gráficos, Historial y Configuraciones.
+ *  1. Nombre oficial de la APK e ícono Android = "Alfas" (capacitor.config.json, manifest.webmanifest y workflow Android).
+ *  2. Desvinculación total de la base de datos madre `alfas_rec.gsheet` y arranque limpio desde cero (0 policías, 0 empresas, 0 turnos, tarifas en 0).
+ *  3. Actualización de Montos (Tarifas): Recalcula únicamente el mes en curso y meses siguientes cargados SIN sobrescribir nunca meses anteriores.
+ *  4. Botón Unificado en 3. Base de Datos Local, Nube Gmail y Notificaciones (`vincularRastrearYChequearServidorUnificado`) y eliminación del botón `.xlsx`.
+ *  5. Regla de Alarma de Notificaciones (1 minuto antes del ingreso y 1 minuto antes del cierre del servicio adicional, incluyendo división 22:00-23:59 y 00:00-06:00).
+ *  6. Etiquetas de estado compactas, Gestión de Empresas con lista primero y cero estilos inline / errores de lint.
  */
 
 const fs = require('fs');
@@ -20,6 +19,7 @@ const {
 const CloudSync = require('../js/services/cloudSync.js');
 const Notifications = require('../js/services/notifications.js');
 const Storage = require('../js/services/storage.js');
+const Scripts = require('../js/scripts.js');
 const Configuraciones = require('../js/configuraciones.js');
 const { buildWebDir } = require('../scripts/build-apk-assets.js');
 
@@ -37,43 +37,66 @@ async function runTestSuite() {
         }
     }
 
-    console.log("=== INICIANDO SUITE DE PRUEBAS INTEGRAL V15 (TARIFAS MES EN CURSO/SIGUIENTE, ALARMAS 1 MIN ANTES, BOTÓN UNIFICADO Y ETIQUETAS) ===");
+    console.log("=== INICIANDO SUITE DE PRUEBAS INTEGRAL V16 (APK ALFAS DESDE CERO + DESVINCULACIÓN ALFAS_REC) ===");
 
     // 1. Seguridad base
     assertEqual(escapeHTML('<script>alert("xss")</script>'), '&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;', "Sanitización XSS básica");
     assertEqual(sanitizeForSpreadsheet('=CMD("calc")'), "'=CMD(\"calc\")", "Bloqueo de fórmula =CMD()");
 
-    // 2. Verificación de Bundle Web Capacitor (www/)
+    // 2. Verificación de Bundle Web Capacitor (www/) y nombre oficial "Alfas" en APK
     buildWebDir();
     const indexHtml = fs.readFileSync(path.resolve(__dirname, '../index.html'), 'utf8');
     const configHtml = fs.readFileSync(path.resolve(__dirname, '../Configuraciones.html'), 'utf8');
+    const precartonHtml = fs.readFileSync(path.resolve(__dirname, '../Precarton_Adcionales.html'), 'utf8');
     const stylesCss = fs.readFileSync(path.resolve(__dirname, '../css/styles.css'), 'utf8');
+    const capConfig = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../capacitor.config.json'), 'utf8'));
+    const webManifest = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../manifest.webmanifest'), 'utf8'));
+    const workflowYml = fs.readFileSync(path.resolve(__dirname, '../.github/workflows/build-android-apk.yml'), 'utf8');
+    const configJs = fs.readFileSync(path.resolve(__dirname, '../js/configuraciones.js'), 'utf8');
+    const cloudSyncJs = fs.readFileSync(path.resolve(__dirname, '../js/services/cloudSync.js'), 'utf8');
 
-    // 3. Regla de Actualización de Montos: Solo Mes en Curso y Mes Siguiente, sin sobrescribir meses anteriores
+    assertEqual(capConfig.appName, "Alfas", "capacitor.config.json establece el nombre de la APK instalada en 'Alfas'");
+    assertEqual(webManifest.name === "Alfas" && webManifest.short_name === "Alfas", true, "manifest.webmanifest define el nombre corto y principal en 'Alfas'");
+    assertEqual(workflowYml.includes('<string name="app_name">Alfas</string>'), true, "El workflow de compilación Android fija el nombre del ícono en 'Alfas'");
+
+    // 3. Arranque limpio desde cero y desvinculación total de la base de datos madre `alfas_rec.gsheet`
+    assertEqual(Storage.defaultPolicias, [], "Arranque desde cero: 0 policías precargados por defecto");
+    assertEqual(Storage.defaultEmpresas, {}, "Arranque desde cero: 0 empresas precargadas por defecto");
+    assertEqual(Storage.defaultConfig, { A: 0, AP: 0, B: 0, BP: 0, E: 0, HE: 0, HO: 0 }, "Arranque desde cero: todas las tarifas inician en 0");
+    assertEqual(Scripts.defaultEventos, [], "Arranque desde cero: 0 turnos precargados en el calendario");
+    assertEqual(CloudSync.hasLinkedPersonalCloudAccount(), false, "Sin correo vinculado, la app inicia desvinculada de la nube");
+    const cloudInitial = await CloudSync.obtenerServiciosCloud();
+    assertEqual(cloudInitial, null, "obtenerServiciosCloud() no descarga nada de la base madre cuando no hay Gmail personal vinculado");
+    assertEqual(
+        /alfas_rec/i.test(cloudSyncJs) || /alfas_rec/i.test(configJs) || /alfas_rec/i.test(configHtml),
+        false,
+        "No existen referencias activas a la base de datos madre alfas_rec.gsheet en la app"
+    );
+
+    // 4. Regla de Actualización de Montos: Solo Mes en Curso y Mes Siguiente, sin sobrescribir meses anteriores
     const mockEvents = [
         {
             start: "2026-10-15",
-            extendedProps: { policia: "Olivera Fernando", empresa: "PALADINI", turno: "07-15", cat: "A", h: 8, vh: 10000, cost: 80000 }
+            extendedProps: { policia: "Efectivo Demo", empresa: "EMPRESA DEMO", turno: "07-15", cat: "A", h: 8, vh: 10000, cost: 80000 }
         },
         {
             start: "2026-11-10",
-            extendedProps: { policia: "Olivera Fernando", empresa: "PALADINI", turno: "07-15", cat: "A", h: 8, vh: 10000, cost: 80000 }
+            extendedProps: { policia: "Efectivo Demo", empresa: "EMPRESA DEMO", turno: "07-15", cat: "A", h: 8, vh: 10000, cost: 80000 }
         },
         {
             start: "2026-12-05",
-            extendedProps: { policia: "Olivera Fernando", empresa: "PALADINI", turno: "07-15", cat: "A", h: 8, vh: 10000, cost: 80000 }
+            extendedProps: { policia: "Efectivo Demo", empresa: "EMPRESA DEMO", turno: "07-15", cat: "A", h: 8, vh: 10000, cost: 80000 }
         }
     ];
-    Storage.saveEventos(mockEvents);
-    const recalcRes = Configuraciones.recalcularEventosGuardados("2026-11", mockEvents);
+    const recalcRes = Configuraciones.recalcularEventosGuardados("2026-11", mockEvents, { A: 15000, AP: 18000 });
     assertEqual(recalcRes.currentYM, "2026-11", "recalcularEventosGuardados identifica el mes en curso 2026-11");
     assertEqual(recalcRes.preservedPastCount, 1, "recalcularEventosGuardados protege los turnos de meses anteriores (2026-10) sin sobrescribirlos");
     assertEqual(recalcRes.updatedCount, 2, "recalcularEventosGuardados actualiza los turnos del mes en curso (2026-11) y del mes siguiente cargado (2026-12)");
     assertEqual(recalcRes.updatedMonths, ["2026-11", "2026-12"], "Los meses recalculados son únicamente el mes en curso y el mes siguiente");
     assertEqual(mockEvents[0].extendedProps.cost, 80000, "El costo histórico del mes anterior (2026-10) permanece intacto en $80.000");
-    assertEqual(mockEvents[1].extendedProps.cost !== 80000 && mockEvents[2].extendedProps.cost !== 80000, true, "Los costos del mes en curso (2026-11) y mes siguiente (2026-12) se actualizaron con la nueva tarifa");
+    assertEqual(mockEvents[1].extendedProps.cost === 120000 && mockEvents[2].extendedProps.cost === 120000, true, "Los costos del mes en curso (2026-11) y mes siguiente (2026-12) se actualizaron a $120.000");
 
-    // 4. Sección 3: Un solo botón unificado y eliminación del botón Crear y Subir Archivo .xlsx
+    // 5. Sección 3: Un solo botón unificado y eliminación del botón Crear y Subir Archivo .xlsx
     assertEqual(
         configHtml.includes('id="btnUnificadoGmailCloud"') &&
         configHtml.includes('vincularRastrearYChequearServidorUnificado()'),
@@ -87,7 +110,7 @@ async function runTestSuite() {
         "Configuraciones.html eliminó el botón Crear y Subir Archivo .xlsx"
     );
 
-    // 5. Regla de Alarmas 1 Minuto Antes de Ingreso y Fin de Servicio Adicional
+    // 6. Regla de Alarmas 1 Minuto Antes de Ingreso y Fin de Servicio Adicional
     assertEqual(
         Notifications.MSG_ALARMA_INGRESO_SVC,
         "recuerda de agendarte por la aplicacion de adicionales (foto)",
@@ -134,17 +157,13 @@ async function runTestSuite() {
         "Tramo 2 (00:00hs a 06:00hs) genera alarma de ingreso 23:59 y alarma de cierre 05:59 del día siguiente"
     );
 
-    // 6. Etiquetas de estado en 1 sola línea (máx. 2 líneas, hasta 4 etiquetas por línea)
+    // 7. UI, accesibilidad, orden de Gestión de Empresas y cero estilos inline en HTML
     assertEqual(
         stylesCss.includes('.system-status-bar .badge') &&
         stylesCss.includes('max-width: calc(25% - 4px)'),
         true,
         "CSS de .system-status-bar organiza hasta 4 etiquetas por línea en 1-2 líneas compactas"
     );
-
-    // 7. Solapa Historial (5 columnas sin Acción), Filtros de Grupos Horarios, Configuraciones contraídas, sin menciones a Botón 3/4/6 y orden Gestión de Empresas
-    const configJs = fs.readFileSync(path.resolve(__dirname, '../js/configuraciones.js'), 'utf8');
-    const cloudSyncJs = fs.readFileSync(path.resolve(__dirname, '../js/services/cloudSync.js'), 'utf8');
     const hasObsoleteButtonRefs = /Botón\s+[346]\b/.test(configHtml) || /Botón\s+[346]\b/.test(configJs) || /Botón\s+[346]\b/.test(cloudSyncJs);
     assertEqual(hasObsoleteButtonRefs, false, "Los textos de rastreo y ayuda no mencionan botones eliminados (Botón 3, Botón 4 ni Botón 6)");
     assertEqual(
@@ -154,11 +173,16 @@ async function runTestSuite() {
         true,
         "En 5. Gestión de Empresas se muestran primero las Empresas Registradas y luego el formulario"
     );
+    assertEqual(
+        /\sstyle=/.test(indexHtml) || /\sstyle=/.test(configHtml) || /\sstyle=/.test(precartonHtml),
+        false,
+        "Los 3 archivos HTML operan con 0 estilos inline (no-inline-styles)"
+    );
     assertEqual(indexHtml.includes('<th>Acción</th>'), false, "Solapa Historial mantiene únicamente las 5 columnas sin columna Acción");
     assertEqual(indexHtml.includes('id="filtroMesHorariosDashboard"') && indexHtml.includes('id="filtroEmpresaHorariosDashboard"'), true, "Gráfico 1 de Grupos Horarios incluye filtros de Mes y Empresa");
     assertEqual(configHtml.includes('accordion-card active'), false, "Todas las secciones numeradas de Configuraciones inician contraídas por defecto");
 
-    console.log(`\n=== RESUMEN FINAL QA V15: ${passed} PASARON | ${failed} FALLARON ===`);
+    console.log(`\n=== RESUMEN FINAL QA V16: ${passed} PASARON | ${failed} FALLARON ===`);
     return failed === 0;
 }
 

@@ -555,28 +555,9 @@ function calcularCostoTurno(turno, fechaStr, empData) {
     return Calculator.calcularCostoTurno(turno, fechaStr, empData, config);
 }
 
-const defaultServiciosRaw = [
-    { fecha: "2026-03-15", empresa: "SIGLO21 (P1)", policia: "Olivera Fernando", turno: "15-23", cat: "AP", cost: 135870, h: 8, vh: 16983.75 },
-    { fecha: "2026-03-01", empresa: "PALADINI", policia: "Olivera Fernando", turno: "22-06", cat: "AP", cost: 135870, h: 8, vh: 16983.75 },
-    { fecha: "2026-03-16", empresa: "PALADINI", policia: "Olivera Fernando", turno: "22-06", cat: "A", cost: 119944, h: 8, vh: 14993 },
-    { fecha: "2026-03-21", empresa: "SIGLO21 (P1)", policia: "Olivera Fernando", turno: "15-23", cat: "AP", cost: 135870, h: 8, vh: 16983.75 },
-    { fecha: "2026-03-22", empresa: "SIGLO21 (P1)", policia: "Olivera Fernando", turno: "15-23", cat: "AP", cost: 135870, h: 8, vh: 16983.75 },
-    { fecha: "2026-03-29", empresa: "SIGLO21 (P1)", policia: "Olivera Fernando", turno: "15-23", cat: "AP", cost: 135870, h: 8, vh: 16983.75 },
-    { fecha: "2026-03-08", empresa: "SIGLO21 (P1)", policia: "Olivera Fernando", turno: "07-15", cat: "AP", cost: 135870, h: 8, vh: 16983.75 },
-    { fecha: "2026-03-08", empresa: "SIGLO21 (P1)", policia: "Olivera Fernando", turno: "15-23", cat: "AP", cost: 135870, h: 8, vh: 16983.75 }
-];
-
-const defaultEventos = defaultServiciosRaw.map(s => ({
-    title: `${s.policia}\n${s.empresa} (${formatearTurno(s.turno)})`,
-    start: s.fecha,
-    backgroundColor: Utils.ensureDistinctEventColor ? Utils.ensureDistinctEventColor(coloresPolicia[s.policia], s.policia) : '#0d9488',
-    borderColor: 'transparent',
-    extendedProps: {
-        policia: s.policia, empresa: s.empresa, turno: s.turno,
-        cat: s.cat, cost: s.cost, h: s.h, vh: s.vh,
-        detail: [{ cat: s.cat, h: s.h, vh: s.vh, cost: s.cost }]
-    }
-}));
+// Arranque desde cero: sin turnos precargados ni datos de demostración
+const defaultServiciosRaw = [];
+const defaultEventos = [];
 
 /**
  * Extrae de forma estructurada (Empresa, Horario, Policía) los datos de un evento
@@ -631,10 +612,10 @@ function initCalendar() {
     const calendarEl = document.getElementById("calendar");
     if (!calendarEl || typeof FullCalendar === 'undefined') return;
 
-    let eventosGuardados = safeParse("eventos", defaultEventos);
-    if (!Array.isArray(eventosGuardados) || eventosGuardados.length === 0) {
-        eventosGuardados = defaultEventos;
-        Storage.saveEventos(defaultEventos);
+    let eventosGuardados = safeParse("eventos", []);
+    if (!Array.isArray(eventosGuardados)) {
+        eventosGuardados = [];
+        Storage.saveEventos([]);
     }
 
     const platform = Utils.detectPlatformContext ? Utils.detectPlatformContext() : { isMobileViewport: false };
@@ -1508,7 +1489,13 @@ function actualizarEstadoBaseDatosUI() {
     }
 
     if (badgeOutbox) {
-        if (status.pendingOutboxCount > 0) {
+        const hasPersonalCloud = CloudSync && typeof CloudSync.hasLinkedPersonalCloudAccount === 'function'
+            ? CloudSync.hasLinkedPersonalCloudAccount()
+            : false;
+        if (!hasPersonalCloud) {
+            badgeOutbox.textContent = "Solo Local";
+            badgeOutbox.className = "badge badge-b";
+        } else if (status.pendingOutboxCount > 0) {
             badgeOutbox.textContent = `${status.pendingOutboxCount} en cola`;
             badgeOutbox.className = "badge badge-bp";
         } else {
@@ -1625,33 +1612,37 @@ function mostrarBannerServicioProximo(alertInfo) {
 }
 
 async function cargarServiciosDesdeCloud() {
-    mostrarNotificacion("Consultando Google Sheets y Base Local SQLite...", "var(--primary)");
-    try {
-        await CloudSync.flushOutboxCloud();
-        const data = await CloudSync.obtenerServiciosCloud();
-        if (data && Array.isArray(data) && data.length > 0) {
-            procesarYMostrarServiciosCloud(data);
-            mostrarNotificacion("Servicios sincronizados desde Google Sheets", "var(--secondary)");
-            return;
+    const hasPersonalCloud = CloudSync && typeof CloudSync.hasLinkedPersonalCloudAccount === 'function'
+        ? CloudSync.hasLinkedPersonalCloudAccount()
+        : false;
+
+    if (hasPersonalCloud) {
+        mostrarNotificacion("Sincronizando con tu planilla personal en Google Sheets...", "var(--primary)");
+        try {
+            await CloudSync.flushOutboxCloud();
+            const data = await CloudSync.obtenerServiciosCloud();
+            if (data && Array.isArray(data) && data.length > 0) {
+                procesarYMostrarServiciosCloud(data);
+                mostrarNotificacion("Servicios sincronizados desde tu Google Sheets", "var(--secondary)");
+                return;
+            }
+        } catch (err) {
+            console.warn("Aviso consultando Google Sheets:", err);
         }
-    } catch (err) {
-        console.warn("Aviso consultando Google Sheets:", err);
     }
 
     try {
-        let eventosLocales = safeParse("eventos", null);
+        let eventosLocales = safeParse("eventos", []);
         if (Array.isArray(eventosLocales) && eventosLocales.length > 0) {
             procesarYMostrarServiciosCloud(eventosLocales);
-            mostrarNotificacion("Servicios cargados desde Base Local SQLite", "var(--secondary)");
             return;
         }
     } catch (e) {
         console.error("Error leyendo base local:", e);
     }
 
-    if (typeof defaultServiciosRaw !== "undefined" && Array.isArray(defaultServiciosRaw)) {
-        procesarYMostrarServiciosCloud(defaultServiciosRaw);
-    }
+    // Arranque limpio desde cero: actualizar KPIs, gráficos y tabla en 0
+    actualizarTodo();
 }
 
 function procesarYMostrarServiciosCloud(serviciosList) {

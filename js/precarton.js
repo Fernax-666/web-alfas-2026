@@ -72,7 +72,15 @@
         const sel = document.getElementById("selEmpresa");
         if (!sel) return;
         sel.innerHTML = "";
-        Object.keys(empresas).forEach(e => {
+        const empKeys = Object.keys(empresas || {});
+        if (empKeys.length === 0) {
+            let op = document.createElement("option");
+            op.value = "";
+            op.textContent = "-- Sin empresas cargadas (ir a Config.) --";
+            sel.appendChild(op);
+            return;
+        }
+        empKeys.forEach(e => {
             let op = document.createElement("option");
             op.value = e;
             const turnosCount = ((empresas[e] || {}).turnos || []).length;
@@ -91,6 +99,12 @@
         const selAnio = document.getElementById("selAnio");
         if (!cont || !selEmp || !selMes || !selAnio) return;
 
+        const empKeys = Object.keys(empresas || {});
+        if (empKeys.length === 0) {
+            cont.innerHTML = `<span class="precarton-loaded-label">Sin empresas cargadas aún. Agregue sus empresas en Configuraciones → 5. Gestión de Empresas.</span>`;
+            return;
+        }
+
         const empActual = selEmp.value;
         const mes = parseInt(selMes.value, 10);
         const anio = parseInt(selAnio.value, 10);
@@ -101,7 +115,7 @@
         let html = `<span class="precarton-loaded-label">Precartones en ${escapeHTML(MESES[mes])} ${escapeHTML(anio)} (4 por línea):</span>`;
         html += `<div class="precarton-loaded-grid-4col">`;
 
-        Object.keys(empresas).slice(0, 8).forEach(empName => {
+        empKeys.slice(0, 8).forEach(empName => {
             const clave = clavePlanilla(empName, mes, anio);
             const planillaLocal = safeParse(clave, {});
             const countLocal = Object.values(planillaLocal).filter(Boolean).length;
@@ -292,6 +306,19 @@
         const guardado = safeParse(clave, {});
 
         const sub = document.getElementById("subtitulo");
+        if (!empresa || !empresas[empresa]) {
+            if (sub) sub.textContent = "Sin empresas cargadas — Ingrese a Configuraciones → 5. Gestión de Empresas";
+            mostrarDatosEmpresa("");
+            const theadEmpty = document.getElementById("cabeceraPlanilla");
+            const tbodyEmpty = document.getElementById("cuerpoPlanilla");
+            if (theadEmpty) theadEmpty.innerHTML = `<tr><th>Estado de Precartón</th></tr>`;
+            if (tbodyEmpty) {
+                tbodyEmpty.innerHTML = `<tr><td class="text-muted-sm">Aplicación lista desde cero. Cargue sus empresas y policías en <b>Configuraciones</b> para generar la planilla mensual.</td></tr>`;
+            }
+            actualizarBarraPrecartonesMes();
+            renderizarGaleriaFotosPrecarton();
+            return;
+        }
         if (sub) sub.textContent = `${empresa} — ${MESES[mes] || ''} ${anio} (${turnos.length} grupos horarios)`;
         mostrarDatosEmpresa(empresa);
 
