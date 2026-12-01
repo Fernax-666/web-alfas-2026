@@ -6,15 +6,15 @@
  */
 
 // --- SERVICIOS MODULARES E INICIALIZACIÓN ---
-const Utils = (typeof window !== 'undefined' && window.AlfaUtils) ? window.AlfaUtils : require('./utils/helpers.js');
-const Calculator = (typeof window !== 'undefined' && window.AlfaCalculator) ? window.AlfaCalculator : require('./services/calculator.js');
-const Database = (typeof window !== 'undefined' && window.AlfaDatabase) ? window.AlfaDatabase : require('./services/database.js');
-const Storage = (typeof window !== 'undefined' && window.AlfaStorage) ? window.AlfaStorage : require('./services/storage.js');
-const CloudSync = (typeof window !== 'undefined' && window.AlfaCloudSync) ? window.AlfaCloudSync : require('./services/cloudSync.js');
-const Exporter = (typeof window !== 'undefined' && window.AlfaExporter) ? window.AlfaExporter : require('./services/exporter.js');
-const PlatformPC = (typeof window !== 'undefined' && window.AlfaPlatformPC) ? window.AlfaPlatformPC : require('./services/platformPc.js');
-const PlatformAPK = (typeof window !== 'undefined' && window.AlfaPlatformAPK) ? window.AlfaPlatformAPK : require('./services/platformApk.js');
-const Notifications = (typeof window !== 'undefined' && window.AlfaNotifications) ? window.AlfaNotifications : require('./services/notifications.js');
+const Utils = (typeof window !== 'undefined' && window.AlfaUtils) ? window.AlfaUtils : (typeof require === 'function' ? require('./utils/helpers.js') : {});
+const Calculator = (typeof window !== 'undefined' && window.AlfaCalculator) ? window.AlfaCalculator : (typeof require === 'function' ? require('./services/calculator.js') : {});
+const Database = (typeof window !== 'undefined' && window.AlfaDatabase) ? window.AlfaDatabase : (typeof require === 'function' ? require('./services/database.js') : {});
+const Storage = (typeof window !== 'undefined' && window.AlfaStorage) ? window.AlfaStorage : (typeof require === 'function' ? require('./services/storage.js') : {});
+const CloudSync = (typeof window !== 'undefined' && window.AlfaCloudSync) ? window.AlfaCloudSync : (typeof require === 'function' ? require('./services/cloudSync.js') : {});
+const Exporter = (typeof window !== 'undefined' && window.AlfaExporter) ? window.AlfaExporter : (typeof require === 'function' ? require('./services/exporter.js') : {});
+const PlatformPC = (typeof window !== 'undefined' && window.AlfaPlatformPC) ? window.AlfaPlatformPC : (typeof require === 'function' ? require('./services/platformPc.js') : {});
+const PlatformAPK = (typeof window !== 'undefined' && window.AlfaPlatformAPK) ? window.AlfaPlatformAPK : (typeof require === 'function' ? require('./services/platformApk.js') : {});
+const Notifications = (typeof window !== 'undefined' && window.AlfaNotifications) ? window.AlfaNotifications : (typeof require === 'function' ? require('./services/notifications.js') : {});
 
 /**
  * Selecciona automáticamente el controlador de plataforma separado (PC vs Android APK / Móvil).

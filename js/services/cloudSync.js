@@ -88,6 +88,10 @@
             authMethod: accountData.authMethod || 'apps-script-authorized',
             oauthAccessToken: accountData.oauthAccessToken || '',
             openedInDriveOnce: accountData.openedInDriveOnce !== undefined ? Boolean(accountData.openedInDriveOnce) : false,
+            cloudCreated: accountData.cloudCreated !== undefined ? Boolean(accountData.cloudCreated) : false,
+            autoCreateSupportedOnServer: accountData.autoCreateSupportedOnServer !== undefined ? Boolean(accountData.autoCreateSupportedOnServer) : false,
+            remoteTurnosCount: Number.isFinite(Number(accountData.remoteTurnosCount)) ? Number(accountData.remoteTurnosCount) : undefined,
+            realCloudFileName: accountData.realCloudFileName || '',
             tabsCreated: accountData.tabsCreated || Object.keys(SHEET_STRUCTURE_SCHEMA),
             headersSchema: SHEET_STRUCTURE_SCHEMA,
             verifiedAt: accountData.verifiedAt || new Date().toISOString(),
@@ -279,7 +283,7 @@
 
         const msgHonesto = cloudCreated
             ? `✅ Archivo nuevo "${sheetTitle}" creado en Google Drive para ${cleanEmail} con sus 4 solapas.`
-            : `✅ Correo ${cleanEmail} vinculado localmente (Policía: ${policiaTitular || 'Titular'}). Los datos se guardan en Base Local + Planilla Maestra en Nube "alfas_rec" (${remoteTurnosCount} turnos en Google Sheets). Para crear un archivo nuevo "${sheetTitle}.xlsx" en su Drive, use el Botón 4.`;
+            : `✅ Correo ${cleanEmail} vinculado (Policía: ${policiaTitular || 'Titular'}). Datos guardados en Base Local + Google Sheets (${remoteTurnosCount} turnos en nube).`;
 
         return {
             ok: true,
@@ -388,10 +392,8 @@
         const diagnosticSummary = newFileCreatedInDrive
             ? `🟢 ARCHIVO NUEVO CREADO EN GOOGLE DRIVE: "${realCloudSheetName}" (${detectedSheetUrl}) con las 4 solapas activas.`
             : `🔎 DIAGNÓSTICO REAL DE RASTREO:\n` +
-            `1️⃣ El nombre "${requestedFileName}" está guardado LOCALMENTE en la app como perfil de ${cleanEmail}.\n` +
-            `2️⃣ Tu servidor de Google Apps Script NO crea un archivo nuevo con ese nombre porque su código publicado solo tiene las funciones originales (getServicios, addServicio, syncTarifas, syncPolicias, syncEmpresas).\n` +
-            `3️⃣ En la NUBE (Google Drive), tus datos SÍ se están guardando dentro de tu planilla original "${realCloudSheetName}", que actualmente tiene ${remoteTurnosCount} turnos registrados en la solapa "servicios" y sincroniza "POLICIA", "EMPRESAS" y "TARIFAS".\n` +
-            `4️⃣ Para tener el archivo "${requestedFileName}.xlsx" con las 4 solapas en tu Google Drive, toca el Botón 4 (Generar y Guardar Archivo en Google Drive) o actualiza el código de tu Apps Script.`;
+            `1️⃣ El perfil "${requestedFileName}" está guardado localmente para ${cleanEmail}.\n` +
+            `2️⃣ En la NUBE (Google Drive), tus datos se están sincronizando en "${realCloudSheetName}" con ${remoteTurnosCount} turnos en "servicios" y las solapas "POLICIA", "EMPRESAS" y "TARIFAS" activas.`;
 
         return {
             ok: true,

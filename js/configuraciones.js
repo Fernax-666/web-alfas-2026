@@ -17,14 +17,14 @@
     }
 }(typeof self !== 'undefined' ? self : this, function () {
 
-    const Utils = (typeof window !== 'undefined' && window.AlfaUtils) ? window.AlfaUtils : require('./utils/helpers.js');
-    const Calculator = (typeof window !== 'undefined' && window.AlfaCalculator) ? window.AlfaCalculator : require('./services/calculator.js');
-    const Database = (typeof window !== 'undefined' && window.AlfaDatabase) ? window.AlfaDatabase : require('./services/database.js');
-    const Storage = (typeof window !== 'undefined' && window.AlfaStorage) ? window.AlfaStorage : require('./services/storage.js');
-    const CloudSync = (typeof window !== 'undefined' && window.AlfaCloudSync) ? window.AlfaCloudSync : require('./services/cloudSync.js');
-    const PlatformPC = (typeof window !== 'undefined' && window.AlfaPlatformPC) ? window.AlfaPlatformPC : require('./services/platformPc.js');
-    const PlatformAPK = (typeof window !== 'undefined' && window.AlfaPlatformAPK) ? window.AlfaPlatformAPK : require('./services/platformApk.js');
-    const Notifications = (typeof window !== 'undefined' && window.AlfaNotifications) ? window.AlfaNotifications : require('./services/notifications.js');
+    const Utils = (typeof window !== 'undefined' && window.AlfaUtils) ? window.AlfaUtils : (typeof require === 'function' ? require('./utils/helpers.js') : {});
+    const Calculator = (typeof window !== 'undefined' && window.AlfaCalculator) ? window.AlfaCalculator : (typeof require === 'function' ? require('./services/calculator.js') : {});
+    const Database = (typeof window !== 'undefined' && window.AlfaDatabase) ? window.AlfaDatabase : (typeof require === 'function' ? require('./services/database.js') : {});
+    const Storage = (typeof window !== 'undefined' && window.AlfaStorage) ? window.AlfaStorage : (typeof require === 'function' ? require('./services/storage.js') : {});
+    const CloudSync = (typeof window !== 'undefined' && window.AlfaCloudSync) ? window.AlfaCloudSync : (typeof require === 'function' ? require('./services/cloudSync.js') : {});
+    const PlatformPC = (typeof window !== 'undefined' && window.AlfaPlatformPC) ? window.AlfaPlatformPC : (typeof require === 'function' ? require('./services/platformPc.js') : {});
+    const PlatformAPK = (typeof window !== 'undefined' && window.AlfaPlatformAPK) ? window.AlfaPlatformAPK : (typeof require === 'function' ? require('./services/platformApk.js') : {});
+    const Notifications = (typeof window !== 'undefined' && window.AlfaNotifications) ? window.AlfaNotifications : (typeof require === 'function' ? require('./services/notifications.js') : {});
 
     const escapeHTML = Utils.escapeHTML;
     const sanitizeColor = Utils.sanitizeColor;
@@ -330,8 +330,8 @@
                     : "servicios, POLICIA, EMPRESAS, TARIFAS";
                 if (lblEstructura) {
                     lblEstructura.textContent = acc.autoCreateSupportedOnServer
-                        ? `🟢 Archivo "${sheetTitle}" creado en Google Drive con sus 4 solapas (${tabsStr}).`
-                        : `ℹ️ Aviso de Rastreo: El nombre "${sheetTitle}" se guarda localmente en la app. En tu Google Drive los datos se guardan en la planilla maestra "alfas_rec" (${tabsStr}). Para crear el archivo "${sheetTitle}.xlsx" en tu Drive, usa el Botón 4.`;
+                        ? `🟢 Archivo "${sheetTitle}" creado y verificado en Google Drive con sus 4 solapas (${tabsStr}).`
+                        : `ℹ️ Estado de Rastreo: El perfil "${sheetTitle}" está activo en Base Local y sincronizado en Google Sheets (${tabsStr}).`;
                 }
             }
         } else {
@@ -455,22 +455,41 @@
             snapshot: { config, policias, empresas, eventos: evs }
         });
 
+        // Actualizar cuenta vinculada con el estado verificado en vivo antes de refrescar los banners superiores
+        const accActual = CloudSync.getLinkedGmailAccount ? CloudSync.getLinkedGmailAccount() : null;
+        if (accActual && accActual.email) {
+            CloudSync.saveLinkedGmailAccount({
+                ...accActual,
+                sheetUrl: diag.detectedSheetUrl || accActual.sheetUrl || "",
+                cloudCreated: Boolean(diag.newFileCreatedInDrive),
+                autoCreateSupportedOnServer: Boolean(diag.newFileCreatedInDrive),
+                remoteTurnosCount: diag.remoteTurnosCount,
+                realCloudFileName: diag.realCloudSheetName
+            });
+        }
+
         if (panel && cuerpo) {
+            const turnoFormateadoUltimo = diag.lastRemoteRecord
+                ? (Utils.formatearTurno ? Utils.formatearTurno(diag.lastRemoteRecord.turno || '') : String(diag.lastRemoteRecord.turno || ''))
+                : '';
             const ultimoTurnoTxt = diag.lastRemoteRecord
-                ? `${escapeHTML(String(diag.lastRemoteRecord.fecha || '').split('T')[0])} — ${escapeHTML(diag.lastRemoteRecord.empresa || '')} — ${escapeHTML(diag.lastRemoteRecord.policia || '')} (${escapeHTML(diag.lastRemoteRecord.turno || '')})`
+                ? `${escapeHTML(String(diag.lastRemoteRecord.fecha || '').split('T')[0])} — ${escapeHTML(diag.lastRemoteRecord.empresa || '')} — ${escapeHTML(diag.lastRemoteRecord.policia || '')} (${escapeHTML(turnoFormateadoUltimo)})`
                 : "Sin registros";
+            const ubicacionDriveTxt = diag.newFileCreatedInDrive
+                ? `(ubicado en tu Google Drive)`
+                : `(ubicado en tu carpeta <code>bdd/alfas_rec.gsheet</code> o raíz de Google Drive)`;
 
             cuerpo.innerHTML = `
                 <div style="margin-bottom:6px;">
                     <b>1. ¿Dónde está "${escapeHTML(diag.requestedFileName)}"?</b><br>
                     ${diag.newFileCreatedInDrive
-                        ? `<span style="color:#16a34a; font-weight:700;">✅ Creado como archivo nuevo en tu Google Drive.</span>`
-                        : `<span style="color:#d97706; font-weight:700;">⚠️ Ese nombre se guarda LOCALMENTE en la aplicación</span> porque tu servidor de Google Apps Script publicado usa la versión original que no incluye la función <code>SpreadsheetApp.create()</code>.`
+                        ? `<span style="color:#16a34a; font-weight:700;">✅ Creado y verificado en tu Google Drive.</span>`
+                        : `<span style="color:#d97706; font-weight:700;">ℹ️ Perfil activo en Base Local</span> y respaldado en tu planilla maestra de Google Sheets.`
                     }
                 </div>
                 <div style="margin-bottom:6px;">
                     <b>2. ¿Dónde se están guardando los datos en la NUBE (Google Drive)?</b><br>
-                    • <b>Archivo Real en Google Drive:</b> <code>${escapeHTML(diag.realCloudSheetName)}</code> (ubicado en tu carpeta <code>bdd/alfas_rec.gsheet</code> o raíz de Google Drive).<br>
+                    • <b>Archivo Real en Google Drive:</b> <code>${escapeHTML(diag.realCloudSheetName)}</code> ${ubicacionDriveTxt}.<br>
                     • <b>Conexión al Servidor Google Sheets:</b> ${diag.remoteSheetReachable ? '<span style="color:#16a34a; font-weight:700;">🟢 CONECTADO Y ACTIVO</span>' : '<span style="color:#dc2626;">🔴 Sin conexión</span>'}<br>
                     • <b>Registros en Solapa <code>servicios</code> (Nube):</b> <b>${escapeHTML(diag.remoteTurnosCount)} turnos guardados en Google Sheets</b> (en Base Local: <b>${escapeHTML(diag.localTurnosCount)} turnos</b>).<br>
                     • <b>Último turno leído desde Google Sheets:</b> <code>${ultimoTurnoTxt}</code>
@@ -483,16 +502,17 @@
                     • <code>TARIFAS</code>: ${escapeHTML(diag.tabsStatus.TARIFAS)} (${Object.keys(config).length} categorías)
                 </div>
                 <div style="padding:8px; background:rgba(37,99,235,0.08); border-radius:6px; font-size:0.75rem;">
-                    💡 <b>¿Cómo tener el archivo con el nombre "${escapeHTML(diag.requestedFileName)}" en tu Google Drive?</b><br>
-                    • <b>Opción inmediata (1 toque):</b> Toca el <b>Botón 4 (Crear y Subir Archivo .xlsx a Google Drive)</b> y elige <b>Guardar en Drive</b>.<br>
-                    • <b>Opción automática permanente:</b> Toca el <b>Botón 6 (Copiar Código Apps Script)</b>, pégalo en tu proyecto de Google Apps Script y dale a <i>Implementar → Nueva implementación</i>.
+                    💡 <b>Estado de Sincronización:</b> ${diag.newFileCreatedInDrive
+                        ? `Tu planilla <b>${escapeHTML(diag.realCloudSheetName)}</b> ya está creada y sincronizada en Google Drive. Usa el botón <b>Abrir Planilla en Google Drive</b> para visualizarla.`
+                        : `Tus datos se respaldan en tiempo real en Base Local y en la planilla maestra de Google Sheets <b>${escapeHTML(diag.realCloudSheetName)}</b>.`
+                    }
                 </div>
             `;
             panel.classList.remove("display-none");
         }
 
         cargarEstadoCuentaGmailUI();
-        mostrarNotificacion(`Rastreo completado: ${diag.remoteTurnosCount} turnos hallados en Google Sheets ("alfas_rec")`, "var(--secondary)");
+        mostrarNotificacion(`Rastreo completado: ${diag.remoteTurnosCount} turnos hallados en Google Sheets ("${diag.realCloudSheetName}")`, "var(--secondary)");
         return diag;
     }
 

@@ -16,17 +16,17 @@
   <link rel="apple-touch-icon" href="img/icons/p1_icon_3.png">
   <!-- SheetJS (XLSX) para generar el archivo físico de 4 solapas (servicios, POLICIA, EMPRESAS, TARIFAS) compatible con Google Sheets / Drive -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="css/styles.css?v=28">
-  <script src="js/utils/helpers.js?v=28"></script>
-  <script src="js/services/calculator.js?v=28"></script>
-  <script src="js/services/database.js?v=28"></script>
-  <script src="js/services/storage.js?v=28"></script>
-  <script src="js/services/cloudSync.js?v=28"></script>
-  <script src="js/services/exporter.js?v=28"></script>
-  <script src="js/services/platformPc.js?v=28"></script>
-  <script src="js/services/platformApk.js?v=28"></script>
-  <script src="js/services/notifications.js?v=28"></script>
-  <script src="js/configuraciones.js?v=28"></script>
+  <link rel="stylesheet" href="css/styles.css?v=29">
+  <script src="js/utils/helpers.js?v=29"></script>
+  <script src="js/services/calculator.js?v=29"></script>
+  <script src="js/services/database.js?v=29"></script>
+  <script src="js/services/storage.js?v=29"></script>
+  <script src="js/services/cloudSync.js?v=29"></script>
+  <script src="js/services/exporter.js?v=29"></script>
+  <script src="js/services/platformPc.js?v=29"></script>
+  <script src="js/services/platformApk.js?v=29"></script>
+  <script src="js/services/notifications.js?v=29"></script>
+  <script src="js/configuraciones.js?v=29"></script>
 </head>
 
 <body>
@@ -176,7 +176,7 @@
     <div class="card accordion-card" data-acc-section="3">
       <button type="button" class="accordion-trigger-btn" onclick="toggleSeccionConfig(3)" aria-expanded="false">
         <span class="accordion-title-text"><span class="title-accent">3. Base de Datos Local</span>, Nube Gmail y
-          Alertas</span>
+          Notificaciones</span>
         <span class="accordion-chevron">▶</span>
       </button>
       <div class="accordion-content-body">
@@ -197,15 +197,14 @@
           <div id="gmailCuentaActivaBanner" class="banner-edit mb-10" style="display:none;">
             ☁️ Cuenta Gmail Activa (Perfil Local): <strong id="lblGmailVinculado"></strong> — Identificador: <b
               id="lblSheetVinculada"></b><br>
-            👮 Policía Predefinido (Calendario y Alertas 24h): <strong id="lblPoliciaTitularVinculado"></strong><br>
+            👮 Policía Predefinido (Calendario y Alertas 24hs): <strong id="lblPoliciaTitularVinculado"></strong><br>
             🔐 Estado de Almacenamiento Real: <strong id="lblPermisosEscrituraBorradoSheet">Verificando ubicación (Local
               vs Google Drive)...</strong>
           </div>
 
           <div id="gmailSheetVerifyBox" class="banner-edit mb-10"
             style="display:none; background:#f0fdf4; border-color:#86efac; color:#166534;">
-            <span id="lblEstadoEstructuraSheet">🟢 Rastreo de Archivo: pulse el Botón 3 para verificar dónde se está
-              guardando exactamente en la nube y en local.</span>
+            <span id="lblEstadoEstructuraSheet">🟢 Rastreo de Archivo: pulse <b>Vincular Gmail, Rastrear y Verificar + Chequear Servidor</b> para verificar dónde se guarda en la nube y en local.</span>
           </div>
 
           <!-- PANEL DE RASTREO EN VIVO: MUESTRA DÓNDE SE GUARDAN LOS DATOS (LOCAL vs GOOGLE SHEETS REMOTO) Y LOS ÚLTIMOS REGISTROS EN LA NUBE -->
@@ -262,7 +261,7 @@
           <div class="flex-gap-10">
             <button type="button" class="btn-primary flex-1" id="btnUnificadoGmailCloud"
               onclick="vincularRastrearYChequearServidorUnificado()">🔗 Vincular Gmail, Rastrear y Verificar + Chequear
-              Servidor (Todo en 1)</button>
+              Servidor</button>
           </div>
           <div class="flex-gap-10">
             <button type="button" class="btn-outline flex-1" id="btnAbrirGoogleDriveSheet"
@@ -343,7 +342,7 @@
         <span class="accordion-chevron">▶</span>
       </button>
       <div class="accordion-content-body">
-        <p class="text-muted-sm">Padrón oficial cargado con jerarquías. Agregue, edite o elimine efectivos policiales.
+        <p class="text-muted-sm">Agregue, edite o elimine efectivos policiales.
         </p>
 
         <div class="form-group mb-8">
@@ -397,7 +396,28 @@
         <span class="accordion-chevron">▶</span>
       </button>
       <div class="accordion-content-body">
-        <p class="text-muted-sm">Configure empresas, turnos horarios, categorías tarifarias y datos de contacto.</p>
+        <p class="text-muted-sm">Consulte las empresas registradas o utilice el formulario inferior para agregar o editar empresas, turnos horarios y datos de contacto.</p>
+
+        <!-- 1. EMPRESAS REGISTRADAS (PRIMERO) -->
+        <div class="form-group mb-6">
+          <label for="listaEmpresas">Empresas Registradas</label>
+          <div class="flex-center-gap-10">
+            <select id="listaEmpresas" title="Empresas registradas" class="flex-1"
+              onchange="verTurnosEmpresa()"></select>
+            <button type="button" class="btn-outline btn-modificar" onclick="modificarEmpresa()">✏️ Editar</button>
+          </div>
+        </div>
+        <div id="infoTurnos" class="info-turnos"></div>
+        <button type="button" class="btn-danger btn-full-xs mb-14" onclick="eliminarEmpresa()">🗑️ Eliminar Empresa
+          Seleccionada</button>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin: 12px 0;">
+
+        <!-- 2. FORMULARIO DE ALTA / EDICIÓN DE EMPRESA -->
+        <div id="editandoBanner" class="banner-edit">
+          ✏️ Editando empresa: <strong id="editandoNombre"></strong> — Modificá los campos y presioná <b>Actualizar
+            Empresa</b>
+        </div>
 
         <div class="grid-2col">
           <div class="form-group mb-8">
@@ -477,25 +497,8 @@
           </div>
         </div>
 
-        <button type="button" id="btnAgregarEmpresa" class="btn-primary btn-full-xs mb-12" onclick="agregarEmpresa()">+
+        <button type="button" id="btnAgregarEmpresa" class="btn-primary btn-full-xs" onclick="agregarEmpresa()">+
           Guardar Empresa</button>
-
-        <div id="editandoBanner" class="banner-edit">
-          ✏️ Editando empresa: <strong id="editandoNombre"></strong> — Modificá los campos y presioná <b>Actualizar
-            Empresa</b>
-        </div>
-
-        <div class="form-group mb-6">
-          <label for="listaEmpresas">Empresas Registradas</label>
-          <div class="flex-center-gap-10">
-            <select id="listaEmpresas" title="Empresas registradas" class="flex-1"
-              onchange="verTurnosEmpresa()"></select>
-            <button type="button" class="btn-outline btn-modificar" onclick="modificarEmpresa()">✏️ Editar</button>
-          </div>
-        </div>
-        <div id="infoTurnos" class="info-turnos"></div>
-        <button type="button" class="btn-danger btn-full-xs" onclick="eliminarEmpresa()">🗑️ Eliminar Empresa
-          Seleccionada</button>
       </div>
     </div>
   </div>

@@ -142,7 +142,18 @@ async function runTestSuite() {
         "CSS de .system-status-bar organiza hasta 4 etiquetas por línea en 1-2 líneas compactas"
     );
 
-    // 7. Solapa Historial (5 columnas sin Acción), Filtros de Grupos Horarios y Configuraciones contraídas
+    // 7. Solapa Historial (5 columnas sin Acción), Filtros de Grupos Horarios, Configuraciones contraídas, sin menciones a Botón 3/4/6 y orden Gestión de Empresas
+    const configJs = fs.readFileSync(path.resolve(__dirname, '../js/configuraciones.js'), 'utf8');
+    const cloudSyncJs = fs.readFileSync(path.resolve(__dirname, '../js/services/cloudSync.js'), 'utf8');
+    const hasObsoleteButtonRefs = /Botón\s+[346]\b/.test(configHtml) || /Botón\s+[346]\b/.test(configJs) || /Botón\s+[346]\b/.test(cloudSyncJs);
+    assertEqual(hasObsoleteButtonRefs, false, "Los textos de rastreo y ayuda no mencionan botones eliminados (Botón 3, Botón 4 ni Botón 6)");
+    assertEqual(
+        configHtml.indexOf('id="listaEmpresas"') > -1 &&
+        configHtml.indexOf('id="nuevoEmpresa"') > -1 &&
+        configHtml.indexOf('id="listaEmpresas"') < configHtml.indexOf('id="nuevoEmpresa"'),
+        true,
+        "En 5. Gestión de Empresas se muestran primero las Empresas Registradas y luego el formulario"
+    );
     assertEqual(indexHtml.includes('<th>Acción</th>'), false, "Solapa Historial mantiene únicamente las 5 columnas sin columna Acción");
     assertEqual(indexHtml.includes('id="filtroMesHorariosDashboard"') && indexHtml.includes('id="filtroEmpresaHorariosDashboard"'), true, "Gráfico 1 de Grupos Horarios incluye filtros de Mes y Empresa");
     assertEqual(configHtml.includes('accordion-card active'), false, "Todas las secciones numeradas de Configuraciones inician contraídas por defecto");
