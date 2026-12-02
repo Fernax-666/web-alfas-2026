@@ -31,7 +31,8 @@
         servicios: ['Fecha', 'Empresa', 'Policia', 'Turno', 'Categoria', 'Hora', 'Costo'],
         POLICIA: ['Nombre Completo', 'Jerarquía'],
         EMPRESAS: ['Nombre', 'Turnos', 'Cat.Sem', 'Cat.Fin', 'N°Serv', 'Tel', 'Dom', 'Barrio', 'Referente', 'Tel.Ref', 'Pol.Enc', 'Tel.PolEnc'],
-        TARIFAS: ['Categoría', 'Valor Hora']
+        TARIFAS: ['Categoría', 'Valor Hora'],
+        PRECARTON: ['Dia', 'Fecha', 'Empresa', 'Policia', 'Turno']
     };
 
     function getUtilsRef() {
@@ -805,6 +806,7 @@
                 if (item.action === "syncTarifas") ok = await sincronizarTarifasCloud(item.payload);
                 else if (item.action === "syncPolicias") ok = await sincronizarPoliciasCloud(item.payload);
                 else if (item.action === "syncEmpresas") ok = await sincronizarEmpresasCloud(item.payload);
+                else if (item.action === "syncPrecarton") ok = await sincronizarPrecartonCloud(item.payload);
                 else if (item.action === "addServicio") ok = await registrarServicioCloud(item.payload);
                 else if (item.action === "deleteServicio") {
                     const p = item.payload || {};
@@ -824,6 +826,57 @@
         }
 
         return { processed, remaining: db.getOutboxQueue().length };
+    }
+
+    async function sincronizarPrecartonCloud(precartonList) {
+        if (!hasLinkedPersonalCloudAccount()) return false;
+        const utils = getUtilsRef();
+        const sanitize = utils.sanitizeForSpreadsheet || ((v) => v);
+        const ownerEmail = getActiveOwnerEmail();
+        const cleanRows = (Array.isArray(precartonList) ? precartonList : []).map(item => ({
+            dia: sanitize(String(item.dia || item.Dia || '')),
+            fecha: sanitize(String(item.fecha || item.Fecha || '').split('T')[0].trim()),
+            empresa: sanitize(String(item.empresa || item.Empresa || '')),
+            policia: sanitize(String(item.policia || item.Policia || '')),
+            turno: sanitize(String(item.turno || item.Turno || ''))
+        })).filter(r => r.fecha && r.empresa && r.policia);
+
+        try {
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                throw new Error("Dispositivo sin conexión (Offline)");
+            }
+            const payload = encodeURIComponent(JSON.stringify({ action: "syncPrecarton", ownerEmail, precarton: cleanRows }));
+            await fetch(`${getEndpointUrl()}?data=${payload}`, { mode: "no-cors" });
+            return true;
+        } catch (err) {
+            const db = getDatabaseRef();
+            if (db) db.enqueueOutboxOperation("syncPrecarton", cleanRows);
+            return false;
+        }
+    }
+
+    async function obtenerPrecartonCloud() {
+        if (!hasLinkedPersonalCloudAccount()) {
+            return null;
+        }
+        try {
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                return null;
+            }
+            const ownerEmail = encodeURIComponent(getActiveOwnerEmail());
+            const url = `${getEndpointUrl()}?action=getPrecarton&ownerEmail=${ownerEmail}`;
+            const res = await fetch(url);
+            if (res.ok) {
+                const data = await res.json();
+                if (Array.isArray(data)) {
+                    return data;
+                }
+            }
+            return null;
+        } catch (err) {
+            console.warn("[CloudSyncNotice] No se pudo leer solapa PRECARTON desde la nube (Usando Base Local):", err.message || err);
+            return null;
+        }
     }
 
     async function obtenerServiciosCloud() {
@@ -891,7 +944,7 @@
      *   message: string
      * }>}
      */
-    async function subirSnapshotCompletoAGoogleSheets({ config = {}, policias = [], empresas = {}, eventos = [], onProgress } = {}) {
+    async function subirSnapshotCompletoAGoogleSheets({ config = {}, policias = [], empresas = {}, eventos = [], precarton = [], onProgress } = {}) {
         const notify = typeof onProgress === 'function' ? onProgress : () => {};
         const acc = getLinkedGmailAccount();
         const ownerEmail = getActiveOwnerEmail();
@@ -966,10 +1019,16 @@
             : true;
 
         // 4. Subir solapa EMPRESAS
-        notify({ phase: 'empresas', current: 3, total: 4, message: `☁️ Subiendo solapa EMPRESAS (${empresas ? Object.keys(empresas).length : 0} empresas)...` });
+        notify({ phase: 'empresas', current: 3, total: 5, message: `☁️ Subiendo solapa EMPRESAS (${empresas ? Object.keys(empresas).length : 0} empresas)...` });
         const uploadedEmpresas = (empresas && typeof empresas === 'object')
             ? await sincronizarEmpresasCloud(empresas)
             : true;
+
+        // 4b. Subir solapa PRECARTON (compañeros no titulares del Precartón digital)
+        if (Array.isArray(precarton) && precarton.length > 0) {
+            notify({ phase: 'precarton', current: 4, total: 5, message: `☁️ Subiendo solapa PRECARTON (${precarton.length} turnos)...` });
+            await sincronizarPrecartonCloud(precarton);
+        }
 
         // 5. Subir solapa servicios sin duplicar registros ya existentes en la nube
         const localEventos = Array.isArray(eventos) ? eventos : [];
@@ -1072,6 +1131,8 @@
         sincronizarTarifasCloud,
         sincronizarPoliciasCloud,
         sincronizarEmpresasCloud,
+        sincronizarPrecartonCloud,
+        obtenerPrecartonCloud,
         registrarServicioCloud,
         eliminarServicioCloud,
         flushOutboxCloud,

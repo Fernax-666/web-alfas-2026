@@ -35,17 +35,17 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
   <!-- Custom Styles & Modular Scripts -->
-  <link rel="stylesheet" href="css/styles.css?v=33">
-  <script src="js/utils/helpers.js?v=33"></script>
-  <script src="js/services/calculator.js?v=33"></script>
-  <script src="js/services/database.js?v=33"></script>
-  <script src="js/services/storage.js?v=33"></script>
-  <script src="js/services/cloudSync.js?v=33"></script>
-  <script src="js/services/exporter.js?v=33"></script>
-  <script src="js/services/platformPc.js?v=33"></script>
-  <script src="js/services/platformApk.js?v=33"></script>
-  <script src="js/services/notifications.js?v=33"></script>
-  <script src="js/scripts.js?v=33"></script>
+  <link rel="stylesheet" href="css/styles.css?v=34">
+  <script src="js/utils/helpers.js?v=34"></script>
+  <script src="js/services/calculator.js?v=34"></script>
+  <script src="js/services/database.js?v=34"></script>
+  <script src="js/services/storage.js?v=34"></script>
+  <script src="js/services/cloudSync.js?v=34"></script>
+  <script src="js/services/exporter.js?v=34"></script>
+  <script src="js/services/platformPc.js?v=34"></script>
+  <script src="js/services/platformApk.js?v=34"></script>
+  <script src="js/services/notifications.js?v=34"></script>
+  <script src="js/scripts.js?v=34"></script>
 </head>
 
 <body data-mobile-tab="agenda">
@@ -53,9 +53,12 @@
   <!-- PANTALLA DE PORTADA DE INICIO (SOLO SE VISUALIZA UNA VEZ CUANDO SE INICIA EL PROGRAMA) -->
   <div id="splashScreenOverlay" class="splash-screen-overlay display-none" onclick="cerrarPortadaInicio()">
     <div class="splash-screen-card">
-      <img id="splashScreenImg" src="img/portada_1.jpg" alt="Portada Oficial Alfas Policía de Córdoba" class="splash-screen-image">
+      <img id="splashScreenImg" src="img/portada_1.jpg" alt="Portada Oficial Alfas Policía de Córdoba"
+        class="splash-screen-image">
       <div class="splash-screen-footer">
-        <div class="splash-progress-bar"><div class="splash-progress-fill"></div></div>
+        <div class="splash-progress-bar">
+          <div class="splash-progress-fill"></div>
+        </div>
         <span class="splash-tap-hint">Iniciando Sistema Alfas — Toque para ingresar</span>
       </div>
     </div>
@@ -104,7 +107,8 @@
         <strong id="upcomingBannerTitle">🚨 Servicio Vigente Mañana</strong>
         <span id="upcomingBannerBody">Tiene un servicio próximo a cumplimentar.</span>
       </div>
-      <button type="button" class="btn-primary btn-ver-servicio-alerta" id="btnPosicionarServicioAlerta">📅 Ir al Turno</button>
+      <button type="button" class="btn-primary btn-ver-servicio-alerta" id="btnPosicionarServicioAlerta">📅 Ir al
+        Turno</button>
     </div>
 
     <!-- 1. SECCIÓN AGENDA / CALENDARIO CON TURNOS DE COLOR CONTRASTANTE (DISTINTO A LOS BOTONES) -->
@@ -112,8 +116,10 @@
       <div class="calendar-header">
         <h3 class="margin-0">📅 Calendario de Servicios</h3>
         <div class="cal-filters-bar">
-          <select id="filtroCalEmpresa" title="Filtrar calendario por Empresa / Precartón" class="select-cal-inline" onchange="filtrarCalendario()"></select>
-          <select id="filtroCalPolicia" title="Filtrar calendario por Policía" class="select-cal-inline" onchange="filtrarCalendario()"></select>
+          <select id="filtroCalEmpresa" title="Filtrar calendario por Empresa / Precartón" class="select-cal-inline"
+            onchange="filtrarCalendario()"></select>
+          <select id="filtroCalPolicia" title="Filtrar calendario por Policía" class="select-cal-inline"
+            onchange="filtrarCalendario()"></select>
         </div>
       </div>
 
@@ -126,7 +132,7 @@
     <!-- 2. SECCIÓN GRÁFICOS: GRÁFICOS CIRCULARES CON ETIQUETAS DE TOTAL Y PORCENTAJES + BARRA HORIZONTAL ANUAL -->
     <div data-mobile-section="resumen">
       <div class="dashboard-header">
-        <h2 class="dashboard-title">📊 Estadísticas y Comparativa de Servicios (Totales y Porcentajes)</h2>
+        <h2 class="dashboard-title">📊 Estadísticas y Comparativa de Servicios</h2>
       </div>
 
       <div class="grid">
@@ -134,12 +140,14 @@
         <div class="card">
           <div class="chart-card-header">
             <div>
-              <h3>1. Distribución por Grupos Horarios (Circular)</h3>
+              <h3>1. Distribución por Grupos Horarios</h3>
               <span id="subtituloGraficoHorarios" class="badge badge-ho">Grupos Horarios</span>
             </div>
             <div class="flex-center-gap-10">
-              <select id="filtroMesHorariosDashboard" title="Filtrar Distribución de Grupos Horarios por Mes" class="select-auto select-min-130" onchange="calcularResumen()"></select>
-              <select id="filtroEmpresaHorariosDashboard" title="Filtrar Distribución de Grupos Horarios por Empresa" class="select-auto select-min-130" onchange="calcularResumen()"></select>
+              <select id="filtroMesHorariosDashboard" title="Filtrar Distribución de Grupos Horarios por Mes"
+                class="select-auto select-min-130" onchange="calcularResumen()"></select>
+              <select id="filtroEmpresaHorariosDashboard" title="Filtrar Distribución de Grupos Horarios por Empresa"
+                class="select-auto select-min-130" onchange="calcularResumen()"></select>
             </div>
           </div>
           <div class="chart-wrapper">
@@ -154,12 +162,13 @@
         <div class="card">
           <div class="chart-card-header">
             <div>
-              <h3>Gráfico 1: Turnos por Día (Mensual - Circular)</h3>
+              <h3>Gráfico 1: Turnos por Día - Mensual</h3>
               <span id="subtituloGraficoMes" class="badge badge-empresa">Mes Seleccionado</span>
             </div>
             <div class="flex-center-gap-10">
               <label for="filtroMesDashboard" class="label-filter">Período 1:</label>
-              <select id="filtroMesDashboard" title="Seleccionar Mes y Año para Gráfico 1 y Grupos Horarios" class="select-auto" onchange="calcularResumen()"></select>
+              <select id="filtroMesDashboard" title="Seleccionar Mes y Año para Gráfico 1 y Grupos Horarios"
+                class="select-auto" onchange="calcularResumen()"></select>
             </div>
           </div>
           <div class="chart-wrapper">
@@ -174,11 +183,13 @@
         <div class="card">
           <div class="chart-card-header">
             <div>
-              <h3>Gráfico 2: Anual / Comparativo (Circular)</h3>
+              <h3>Gráfico 2: Anual / Comparativo</h3>
               <span id="subtituloGraficoAnual" class="badge badge-b">Año / Mes Comparado</span>
             </div>
             <div class="flex-center-gap-10">
-              <select id="filtroMesAnualDashboard" title="Seleccionar Mes específico o Todos los meses del Año en Gráfico 2" class="select-auto select-min-130" onchange="calcularResumen()">
+              <select id="filtroMesAnualDashboard"
+                title="Seleccionar Mes específico o Todos los meses del Año en Gráfico 2"
+                class="select-auto select-min-130" onchange="calcularResumen()">
                 <option value="">Todos los meses (Anual)</option>
                 <option value="01">Enero</option>
                 <option value="02">Febrero</option>
@@ -193,7 +204,8 @@
                 <option value="11">Noviembre</option>
                 <option value="12">Diciembre</option>
               </select>
-              <select id="filtroAnioDashboard" title="Seleccionar Año para Gráfico 2 y Tabla de Resumen" class="select-auto select-min-95" onchange="calcularResumen()"></select>
+              <select id="filtroAnioDashboard" title="Seleccionar Año para Gráfico 2 y Tabla de Resumen"
+                class="select-auto select-min-95" onchange="calcularResumen()"></select>
             </div>
           </div>
           <div class="chart-wrapper">
@@ -208,7 +220,7 @@
         <div class="card">
           <div class="chart-card-header">
             <div>
-              <h3>Gráfico 2 (Duplicado): Anual / Comparativo (Barras Horizontales)</h3>
+              <h3>Gráfico 3: Anual / Comparativo</h3>
               <span id="subtituloGraficoAnualHorizontal" class="badge badge-b">Barras Horizontales</span>
             </div>
           </div>
@@ -251,17 +263,24 @@
         </div>
 
         <div class="quick-period-pills" role="group" aria-label="Filtros rápidos de período">
-          <button type="button" class="pill-btn" data-period="semanal" onclick="aplicarPeriodoRapidoHistorial('semanal')">Semanal</button>
-          <button type="button" class="pill-btn" data-period="mensual" onclick="aplicarPeriodoRapidoHistorial('mensual')">Mes</button>
-          <button type="button" class="pill-btn" data-period="anual" onclick="aplicarPeriodoRapidoHistorial('anual')">Anual</button>
-          <button type="button" class="pill-btn active" data-period="todos" onclick="aplicarPeriodoRapidoHistorial('todos')">Todos</button>
+          <button type="button" class="pill-btn" data-period="semanal"
+            onclick="aplicarPeriodoRapidoHistorial('semanal')">Semanal</button>
+          <button type="button" class="pill-btn" data-period="mensual"
+            onclick="aplicarPeriodoRapidoHistorial('mensual')">Mes</button>
+          <button type="button" class="pill-btn" data-period="anual"
+            onclick="aplicarPeriodoRapidoHistorial('anual')">Anual</button>
+          <button type="button" class="pill-btn active" data-period="todos"
+            onclick="aplicarPeriodoRapidoHistorial('todos')">Todos</button>
         </div>
       </div>
 
       <div class="historial-filters-row">
-        <select id="filtroMesHistorial" title="Filtrar historial por Mes específico" class="select-auto-only" onchange="onCambioSelectMesHistorial()"></select>
-        <select id="filtroPolicia" title="Filtrar historial por Policía" class="select-auto-only" onchange="aplicarFiltros()"></select>
-        <select id="filtroEmpresa" title="Filtrar historial por Empresa" class="select-auto-only" onchange="aplicarFiltros()"></select>
+        <select id="filtroMesHistorial" title="Filtrar historial por Mes específico" class="select-auto-only"
+          onchange="onCambioSelectMesHistorial()"></select>
+        <select id="filtroPolicia" title="Filtrar historial por Policía" class="select-auto-only"
+          onchange="aplicarFiltros()"></select>
+        <select id="filtroEmpresa" title="Filtrar historial por Empresa" class="select-auto-only"
+          onchange="aplicarFiltros()"></select>
         <button type="button" class="btn-outline" onclick="limpiarFiltros()">Limpiar</button>
       </div>
 
@@ -283,8 +302,11 @@
   </div>
 
   <!-- BOTONES FLOTANTES (FAB) EN ZONA DEL CALENDARIO -->
-  <button type="button" class="mobile-fab-whatsapp" id="btnFabCapturaWhatsapp" onclick="capturarYCompartirCalendarioWhatsApp()" title="Capturar Calendario y Compartir por WhatsApp" aria-label="Capturar Calendario y Compartir por WhatsApp">📸</button>
-  <button type="button" class="mobile-fab-add" onclick="abrirNuevoServicioRapido()" title="Registrar Nuevo Servicio" aria-label="Registrar Nuevo Servicio">+</button>
+  <button type="button" class="mobile-fab-whatsapp" id="btnFabCapturaWhatsapp"
+    onclick="capturarYCompartirCalendarioWhatsApp()" title="Capturar Calendario y Compartir por WhatsApp"
+    aria-label="Capturar Calendario y Compartir por WhatsApp">📸</button>
+  <button type="button" class="mobile-fab-add" onclick="abrirNuevoServicioRapido()" title="Registrar Nuevo Servicio"
+    aria-label="Registrar Nuevo Servicio">+</button>
 
   <!-- BARRA DE NAVEGACIÓN INFERIOR CON LOS 5 ÍCONOS PERSONALIZADOS SEGÚN SU CARÁTULA (AGENDA, GRÁFICOS, HISTORIAL, PRECARTÓN, CONFIG.) -->
   <nav class="mobile-bottom-nav" aria-label="Navegación principal móvil">
@@ -317,11 +339,13 @@
       <h3 id="fechaTitulo" class="mb-20">Nuevo Servicio</h3>
       <div class="form-group">
         <label for="inputFechaServicio">Fecha del Servicio</label>
-        <input type="date" id="inputFechaServicio" title="Seleccionar fecha del servicio" onchange="actualizarCategoriaAuto()">
+        <input type="date" id="inputFechaServicio" title="Seleccionar fecha del servicio"
+          onchange="actualizarCategoriaAuto()">
       </div>
       <div class="form-group">
         <label for="selEmpresa">Empresa</label>
-        <select id="selEmpresa" title="Seleccionar Empresa para asignar el servicio" onchange="cambiarTurnos()"></select>
+        <select id="selEmpresa" title="Seleccionar Empresa para asignar el servicio"
+          onchange="cambiarTurnos()"></select>
       </div>
       <div class="form-group">
         <label for="selPolicia">Policía</label>
@@ -356,8 +380,10 @@
         ¿Confirma que desea eliminar este servicio adicional de la lista y del calendario?
       </p>
       <div class="grid-2col">
-        <button type="button" class="btn-outline" onclick="cerrarModal('modalConfirmarEliminarServicio')">Cancelar</button>
-        <button type="button" class="btn-danger" id="btnConfirmarEliminarServicioDefinitivo" onclick="ejecutarEliminacionServicioConfirmada()">🗑️ Sí, Eliminar</button>
+        <button type="button" class="btn-outline"
+          onclick="cerrarModal('modalConfirmarEliminarServicio')">Cancelar</button>
+        <button type="button" class="btn-danger" id="btnConfirmarEliminarServicioDefinitivo"
+          onclick="ejecutarEliminacionServicioConfirmada()">🗑️ Sí, Eliminar</button>
       </div>
     </div>
   </div>

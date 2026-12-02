@@ -174,6 +174,25 @@
         if (db) db.syncStateToLocalDB({ eventos: eventosList });
     }
 
+    function loadPrecartonRegistros() {
+        if (typeof localStorage === 'undefined') return [];
+        try {
+            const raw = localStorage.getItem("precarton_registros");
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (_) {
+            return [];
+        }
+    }
+
+    function savePrecartonRegistros(precartonList) {
+        const safeList = Array.isArray(precartonList) ? precartonList : [];
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem("precarton_registros", JSON.stringify(safeList));
+        }
+        return safeList;
+    }
+
     return {
         CATEGORIAS,
         defaultConfig,
@@ -184,6 +203,8 @@
         saveEmpresas,
         saveConfig,
         saveColores,
-        saveEventos
+        saveEventos,
+        loadPrecartonRegistros,
+        savePrecartonRegistros
     };
 }));

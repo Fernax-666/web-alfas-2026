@@ -290,6 +290,33 @@ function eliminarServicioDeListaYCalendario({ fecha, policia, empresa, turno }) 
         guardarEventosLocal();
     }
 
+    // 2b. Eliminar también de `precarton_registros` (solapa PRECARTON) si pertenecía a un compañero no titular
+    const storedPrecarton = Storage.loadPrecartonRegistros ? Storage.loadPrecartonRegistros() : safeParse("precarton_registros", []);
+    if (Array.isArray(storedPrecarton) && storedPrecarton.length > 0) {
+        let removedFromPrecarton = false;
+        const filteredPrecarton = storedPrecarton.filter(rec => {
+            const recFecha = String(rec.fecha || "").split("T")[0].trim();
+            const recPol = String(rec.policia || "").trim();
+            const recEmp = String(rec.empresa || "").trim();
+            const recTur = String(rec.turno || "").trim();
+            const isTarget = recFecha === cleanFecha &&
+                (!cleanPolicia || recPol.toLowerCase() === cleanPolicia.toLowerCase()) &&
+                (!cleanEmpresa || recEmp.toLowerCase() === cleanEmpresa.toLowerCase()) &&
+                (!cleanTurno || recTur === cleanTurno);
+            if (isTarget) {
+                removedFromPrecarton = true;
+                removedCount++;
+            }
+            return !isTarget;
+        });
+        if (removedFromPrecarton) {
+            if (Storage.savePrecartonRegistros) Storage.savePrecartonRegistros(filteredPrecarton);
+            if (CloudSync && typeof CloudSync.sincronizarPrecartonCloud === 'function') {
+                CloudSync.sincronizarPrecartonCloud(filteredPrecarton);
+            }
+        }
+    }
+
     // 3. Limpiar también la celda en la planilla local de Precartón si existía
     if (cleanEmpresa && /^\d{4}-\d{2}-\d{2}$/.test(cleanFecha) && typeof localStorage !== 'undefined') {
         try {
@@ -606,7 +633,61 @@ function extractStructuredEventInfo(eventObj) {
 }
 
 /**
+ * Convierte los registros guardados de la solapa `PRECARTON` (policías compañeros no titulares)
+ * en eventos visuales del Calendario con color gris claro (`#e2e8f0`) para visualizar el precartón
+ * digitalmente al abrir la aplicación sin alterar costos ni KPIs del titular.
+ * @param {Array} precartonList
+ * @returns {Array}
+ */
+function buildPrecartonCalendarEvents(precartonList) {
+    const safeList = Array.isArray(precartonList) ? precartonList : [];
+    const titular = obtenerPoliciaTitularPredefinido().toLowerCase();
+    const deletedTombstones = getDeletedServicesTombstones();
+    const vistos = new Set();
+    const out = [];
+
+    safeList.forEach(rec => {
+        if (!rec || typeof rec !== 'object') return;
+        const fecha = String(rec.fecha || rec.Fecha || "").split("T")[0].trim();
+        const empresa = String(rec.empresa || rec.Empresa || "").trim();
+        const policia = String(rec.policia || rec.Policia || "").trim();
+        const turno = String(rec.turno || rec.Turno || "").trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !empresa || !policia) return;
+        if (titular && policia.toLowerCase() === titular) return;
+
+        const delKey = buildDeletedServiceKey(fecha, policia, empresa, turno);
+        if (deletedTombstones.has(delKey)) return;
+
+        const uniqKey = `${fecha}_${policia.toLowerCase()}_${empresa.toLowerCase()}_${turno}`;
+        if (vistos.has(uniqKey)) return;
+        vistos.add(uniqKey);
+
+        out.push({
+            title: `${policia}\n${empresa} (${formatearTurno(turno)})`,
+            start: fecha,
+            allDay: true,
+            backgroundColor: '#e2e8f0',
+            borderColor: Utils.getEmpresaColor ? Utils.getEmpresaColor(empresa) : '#cbd5e1',
+            extendedProps: {
+                policia,
+                empresa,
+                turno,
+                dia: rec.dia || rec.Dia || "",
+                isPrecartonOtro: true,
+                source: 'precarton',
+                cat: '',
+                cost: 0,
+                h: 0,
+                vh: 0
+            }
+        });
+    });
+    return out;
+}
+
+/**
  * Inicializa FullCalendar asegurando que en móvil y PC se visualicen completos Empresa, Horario y Policía.
+ * Carga siempre tanto los servicios del titular como los registros de PRECARTON en gris claro.
  */
 function initCalendar() {
     const calendarEl = document.getElementById("calendar");
@@ -617,6 +698,10 @@ function initCalendar() {
         eventosGuardados = [];
         Storage.saveEventos([]);
     }
+    const precartonOtros = buildPrecartonCalendarEvents(
+        Storage.loadPrecartonRegistros ? Storage.loadPrecartonRegistros() : safeParse("precarton_registros", [])
+    );
+    const eventosIniciales = [...eventosGuardados, ...precartonOtros];
 
     const platform = Utils.detectPlatformContext ? Utils.detectPlatformContext() : { isMobileViewport: false };
 
@@ -640,13 +725,17 @@ function initCalendar() {
         contentHeight: '100%',
         editable: !platform.isMobileViewport,
         dayMaxEvents: false,
-        events: eventosGuardados,
+        events: eventosIniciales,
         eventContent: function (arg) {
             const info = extractStructuredEventInfo(arg.event);
+            const props = (arg.event && arg.event.extendedProps) ? arg.event.extendedProps : {};
+            const isPrecartonOtro = Boolean(props.isPrecartonOtro);
             const isMobile = window.innerWidth <= 768;
             const wrapper = document.createElement('div');
-            wrapper.className = 'alfa-cal-event-card';
-            wrapper.style.backgroundColor = info.policiaColor;
+            wrapper.className = isPrecartonOtro
+                ? 'alfa-cal-event-card alfa-cal-event-precarton-otro'
+                : 'alfa-cal-event-card';
+            wrapper.style.backgroundColor = isPrecartonOtro ? '#e2e8f0' : info.policiaColor;
             wrapper.style.borderLeft = `4px solid ${info.empresaColor}`;
             wrapper.innerHTML = `
                 <div class="ev-line-emp">${escapeHTML(info.empresa)}</div>
@@ -825,12 +914,14 @@ function guardarEvento() {
 
 function guardarEventosLocal() {
     if (!calendar) return;
-    let evs = calendar.getEvents().map(e => ({
-        title: e.title,
-        start: e.startStr,
-        backgroundColor: Utils.ensureDistinctEventColor ? Utils.ensureDistinctEventColor(e.backgroundColor, (e.extendedProps && e.extendedProps.policia) || '') : '#0d9488',
-        extendedProps: e.extendedProps
-    }));
+    let evs = calendar.getEvents()
+        .filter(e => !(e.extendedProps && e.extendedProps.isPrecartonOtro))
+        .map(e => ({
+            title: e.title,
+            start: e.startStr,
+            backgroundColor: Utils.ensureDistinctEventColor ? Utils.ensureDistinctEventColor(e.backgroundColor, (e.extendedProps && e.extendedProps.policia) || '') : '#0d9488',
+            extendedProps: e.extendedProps
+        }));
     Storage.saveEventos(evs);
 }
 
@@ -916,7 +1007,9 @@ function actualizarTabla() {
     if (!tbody || !calendar) return;
     tbody.innerHTML = "";
 
-    let sorted = [...calendar.getEvents()].sort((a, b) => b.start - a.start);
+    let sorted = [...calendar.getEvents()]
+        .filter(e => !(e.extendedProps && e.extendedProps.isPrecartonOtro))
+        .sort((a, b) => b.start - a.start);
 
     sorted.forEach(e => {
         let p = e.extendedProps || {};
@@ -1083,6 +1176,9 @@ function computeWeekdayBarStats(eventsList, targetYM, targetYear, targetAnualMon
         : -1;
 
     (Array.isArray(eventsList) ? eventsList : []).forEach(e => {
+        const p = e.extendedProps || {};
+        // Excluir turnos de compañeros procedentes de la solapa PRECARTON (solo visualización digital gris en calendario)
+        if (p.isPrecartonOtro) return;
         const dObj = (e.start instanceof Date)
             ? e.start
             : new Date(String(e.start || "") + (String(e.start || "").includes("T") ? "" : "T00:00:00"));
@@ -1093,7 +1189,6 @@ function computeWeekdayBarStats(eventsList, targetYM, targetYear, targetAnualMon
         const monthIdx = dObj.getMonth();
         const dayOfWeek = dObj.getDay();
 
-        const p = e.extendedProps || {};
         const rawCost = (p.cost !== undefined) ? Number(p.cost) : (p.costo !== undefined ? Number(p.costo) : 0);
         const costVal = Number.isFinite(rawCost) ? rawCost : 0;
         const polNombre = String(p.policia || p.Policia || "Desconocido");
@@ -1454,13 +1549,18 @@ function filtrarCalendario() {
     const filtroEmpEl = document.getElementById("filtroCalEmpresa");
     const polVal = (filtroPolEl ? filtroPolEl.value : "").trim();
     const empVal = (filtroEmpEl ? filtroEmpEl.value : "").trim();
+    const titular = obtenerPoliciaTitularPredefinido().trim();
+    const filtrandoPorTitular = Boolean(polVal && titular && polVal.toLowerCase() === titular.toLowerCase());
 
     calendar.getEvents().forEach(ev => {
         const props = ev.extendedProps || {};
         const policia = String(props.policia || "").trim();
         const empresa = String(props.empresa || "").trim();
+        const isPrecartonOtro = Boolean(props.isPrecartonOtro);
 
-        const matchPol = !polVal || policia === polVal;
+        // Los turnos de compañeros del Precartón digital (gris claro) permanecen visibles siempre en el calendario
+        // cuando no hay filtro de policía o cuando está seleccionado el policía titular de la cuenta
+        const matchPol = !polVal || policia === polVal || (isPrecartonOtro && filtrandoPorTitular);
         const matchEmp = !empVal || empresa === empVal;
 
         if (matchPol && matchEmp) {
@@ -1620,6 +1720,30 @@ async function cargarServiciosDesdeCloud() {
         mostrarNotificacion("Sincronizando con tu planilla personal en Google Sheets...", "var(--primary)");
         try {
             await CloudSync.flushOutboxCloud();
+            // Sincronizar también solapa PRECARTON desde la nube si existe en la hoja del usuario
+            if (typeof CloudSync.obtenerPrecartonCloud === 'function') {
+                const remotePrecarton = await CloudSync.obtenerPrecartonCloud();
+                if (Array.isArray(remotePrecarton) && remotePrecarton.length > 0) {
+                    const localPrecarton = Storage.loadPrecartonRegistros ? Storage.loadPrecartonRegistros() : [];
+                    const mergedMap = new Map();
+                    [...remotePrecarton, ...localPrecarton].forEach(r => {
+                        if (!r || !r.fecha || !r.policia || !r.empresa) return;
+                        const k = `${String(r.fecha).split("T")[0]}_${String(r.empresa).toUpperCase()}_${String(r.policia).toUpperCase()}_${String(r.turno || '')}`;
+                        if (!mergedMap.has(k)) {
+                            mergedMap.set(k, {
+                                dia: r.dia || "",
+                                fecha: String(r.fecha).split("T")[0],
+                                empresa: String(r.empresa).trim(),
+                                policia: String(r.policia).trim(),
+                                turno: String(r.turno || "").trim()
+                            });
+                        }
+                    });
+                    if (Storage.savePrecartonRegistros) {
+                        Storage.savePrecartonRegistros(Array.from(mergedMap.values()));
+                    }
+                }
+            }
             const data = await CloudSync.obtenerServiciosCloud();
             if (data && Array.isArray(data) && data.length > 0) {
                 procesarYMostrarServiciosCloud(data);
@@ -1633,8 +1757,9 @@ async function cargarServiciosDesdeCloud() {
 
     try {
         let eventosLocales = safeParse("eventos", []);
-        if (Array.isArray(eventosLocales) && eventosLocales.length > 0) {
-            procesarYMostrarServiciosCloud(eventosLocales);
+        const precartonLocales = Storage.loadPrecartonRegistros ? Storage.loadPrecartonRegistros() : [];
+        if ((Array.isArray(eventosLocales) && eventosLocales.length > 0) || (Array.isArray(precartonLocales) && precartonLocales.length > 0)) {
+            procesarYMostrarServiciosCloud(Array.isArray(eventosLocales) ? eventosLocales : []);
             return;
         }
     } catch (e) {
@@ -1716,9 +1841,15 @@ function procesarYMostrarServiciosCloud(serviciosList) {
 
     Storage.saveEventos(eventosUnicos);
 
+    const precartonOtrosEvs = buildPrecartonCalendarEvents(
+        Storage.loadPrecartonRegistros ? Storage.loadPrecartonRegistros() : safeParse("precarton_registros", [])
+    );
+
     if (calendar) {
         calendar.removeAllEvents();
         eventosUnicos.forEach(ev => calendar.addEvent(ev));
+        precartonOtrosEvs.forEach(ev => calendar.addEvent(ev));
+        filtrarCalendario();
     }
     actualizarTodo();
 }
@@ -1787,7 +1918,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
                 Notifications.initNotificationEngine({
                     policiaTitular: (acc && acc.policiaTitular) ? acc.policiaTitular : "",
                     fetchCloudServices: () => CloudSync.obtenerServiciosCloud(),
-                    getLocalEvents: () => calendar ? calendar.getEvents() : safeParse("eventos", []),
+                    getLocalEvents: () => calendar
+                        ? calendar.getEvents().filter(e => !(e.extendedProps && e.extendedProps.isPrecartonOtro))
+                        : safeParse("eventos", []),
                     onNewChangesDetected: (cloudData) => {
                         procesarYMostrarServiciosCloud(cloudData);
                     },
@@ -1830,6 +1963,7 @@ if (typeof module !== 'undefined' && module.exports) {
         nombresPolicias,
         etiquetaPolicia,
         extractStructuredEventInfo,
+        buildPrecartonCalendarEvents,
         computeWeekdayBarStats,
         obtenerPoliciaTitularPredefinido,
         eliminarServicioDeListaYCalendario,

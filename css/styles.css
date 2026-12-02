@@ -428,6 +428,26 @@ textarea:focus {
     word-break: break-word;
 }
 
+/* Turnos de otros policías cargados en Precartón digital (solapa PRECARTON): color gris claro diferenciándolos del titular */
+.alfa-cal-event-card.alfa-cal-event-precarton-otro {
+    background-color: #e2e8f0 !important;
+    color: #334155 !important;
+    border-top: 1px solid #cbd5e1;
+    border-right: 1px solid #cbd5e1;
+    border-bottom: 1px solid #cbd5e1;
+}
+
+.alfa-cal-event-card.alfa-cal-event-precarton-otro .ev-line-emp,
+.alfa-cal-event-card.alfa-cal-event-precarton-otro .ev-line-time,
+.alfa-cal-event-card.alfa-cal-event-precarton-otro .ev-line-pol {
+    color: #334155;
+}
+
+body.dark-theme .alfa-cal-event-card.alfa-cal-event-precarton-otro {
+    background-color: #cbd5e1 !important;
+    color: #1e293b !important;
+}
+
 .ev-emp-dot {
     display: inline-block;
     width: 5px;

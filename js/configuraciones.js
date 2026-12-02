@@ -1312,11 +1312,13 @@
         }
 
         const evs = safeParse("eventos", []);
+        const precartonRegs = Storage.loadPrecartonRegistros ? Storage.loadPrecartonRegistros() : safeParse("precarton_registros", []);
         const res = await CloudSync.subirSnapshotCompletoAGoogleSheets({
             config,
             policias,
             empresas,
             eventos: Array.isArray(evs) ? evs : [],
+            precarton: Array.isArray(precartonRegs) ? precartonRegs : [],
             onProgress: (info) => {
                 if (boxProgreso && info && info.message) {
                     boxProgreso.textContent = info.message;

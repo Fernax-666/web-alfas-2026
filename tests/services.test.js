@@ -20,6 +20,7 @@ const CloudSync = require('../js/services/cloudSync.js');
 const Notifications = require('../js/services/notifications.js');
 const Storage = require('../js/services/storage.js');
 const Scripts = require('../js/scripts.js');
+const Precarton = require('../js/precarton.js');
 const Configuraciones = require('../js/configuraciones.js');
 const { buildWebDir } = require('../scripts/build-apk-assets.js');
 
@@ -214,6 +215,58 @@ async function runTestSuite() {
     assertEqual(indexHtml.includes('<th>Acción</th>'), false, "Solapa Historial mantiene únicamente las 5 columnas sin columna Acción");
     assertEqual(indexHtml.includes('id="filtroMesHorariosDashboard"') && indexHtml.includes('id="filtroEmpresaHorariosDashboard"'), true, "Gráfico 1 de Grupos Horarios incluye filtros de Mes y Empresa");
     assertEqual(configHtml.includes('accordion-card active'), false, "Todas las secciones numeradas de Configuraciones inician contraídas por defecto");
+
+    // 8. Solapa PRECARTON (compañeros no titulares en gris claro en el calendario sin alterar KPIs del titular)
+    const gasCode = fs.readFileSync(path.resolve(__dirname, '../bdd/GoogleAppsScript_AutoSheet.gs'), 'utf8');
+    assertEqual(
+        CloudSync.SHEET_STRUCTURE_SCHEMA.PRECARTON,
+        ['Dia', 'Fecha', 'Empresa', 'Policia', 'Turno'],
+        "SHEET_STRUCTURE_SCHEMA define la solapa PRECARTON con las 5 columnas exactas (Dia, Fecha, Empresa, Policia, Turno)"
+    );
+    assertEqual(
+        gasCode.includes("action === 'syncPrecarton'") && gasCode.includes("action === 'getPrecarton'"),
+        true,
+        "GoogleAppsScript_AutoSheet.gs incluye soporte de lectura y escritura para la solapa PRECARTON"
+    );
+    assertEqual(
+        Precarton.esPoliciaTitularDeCuenta("Olivera Fernando", "Olivera Fernando"),
+        true,
+        "Precartón reconoce al Policía Titular de la cuenta activa"
+    );
+    assertEqual(
+        Precarton.esPoliciaTitularDeCuenta("Bracamonte Jonathan", "Olivera Fernando"),
+        false,
+        "Precartón separa al policía compañero no titular para guardarlo en la solapa PRECARTON"
+    );
+    const greyCalEvs = Scripts.buildPrecartonCalendarEvents([
+        { dia: "Dom", fecha: "2026-12-06", empresa: "SIGLO21 (P3)", policia: "Bracamonte Jonathan", turno: "07-15" }
+    ]);
+    assertEqual(
+        greyCalEvs.length === 1 &&
+        greyCalEvs[0].backgroundColor === '#e2e8f0' &&
+        greyCalEvs[0].extendedProps.isPrecartonOtro === true,
+        true,
+        "Los turnos de compañeros de PRECARTON se renderizan en el Calendario en color gris claro (#e2e8f0)"
+    );
+    const statsConGris = Scripts.computeWeekdayBarStats(
+        [
+            { start: "2026-12-06", extendedProps: { policia: "Olivera Fernando", empresa: "SIGLO21 (P3)", turno: "15-23", cost: 139807.36 } },
+            ...greyCalEvs
+        ],
+        "2026-12",
+        "2026"
+    );
+    assertEqual(
+        statsConGris.totalTurnosMes === 1 && statsConGris.totalCostoMes === 139807.36,
+        true,
+        "Los turnos grises de PRECARTON no alteran los KPIs de turnos ni los montos del policía titular"
+    );
+    assertEqual(
+        stylesCss.includes('.alfa-cal-event-card.alfa-cal-event-precarton-otro') &&
+        stylesCss.includes('#e2e8f0'),
+        true,
+        "styles.css define la clase gris claro (.alfa-cal-event-precarton-otro) diferenciando a los compañeros del titular"
+    );
 
     console.log(`\n=== RESUMEN FINAL QA V16: ${passed} PASARON | ${failed} FALLARON ===`);
     return failed === 0;

@@ -28,7 +28,8 @@ const REQUIRED_TABS_HEADERS = {
   'servicios': ['Fecha', 'Empresa', 'Policia', 'Turno', 'Categoria', 'Hora', 'Costo'],
   'POLICIA': ['Nombre Completo', 'Jerarquía'],
   'EMPRESAS': ['Nombre', 'Turnos', 'Cat.Sem', 'Cat.Fin', 'N°Serv', 'Tel', 'Dom', 'Barrio', 'Referente', 'Tel.Ref', 'Pol.Enc', 'Tel.PolEnc'],
-  'TARIFAS': ['Categoría', 'Valor Hora']
+  'TARIFAS': ['Categoría', 'Valor Hora'],
+  'PRECARTON': ['Dia', 'Fecha', 'Empresa', 'Policia', 'Turno']
 };
 
 /**
@@ -272,6 +273,48 @@ function doGet(e) {
       sheet.appendRow([catKey, payload.config[catKey]]);
     });
     return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  // 6. SINCRONIZAR Y LEER SOLAPA PRECARTON (Compañeros no titulares para visualización digital en Calendario)
+  if (action === 'syncPrecarton' && Array.isArray(payload.precarton)) {
+    const sheet = ss.getSheetByName('PRECARTON');
+    sheet.clearContents();
+    sheet.appendRow(REQUIRED_TABS_HEADERS['PRECARTON']);
+    payload.precarton.forEach(function(item) {
+      if (!item || !item.fecha || !item.policia) return;
+      sheet.appendRow([
+        item.dia || '',
+        item.fecha || '',
+        item.empresa || '',
+        item.policia || '',
+        item.turno || ''
+      ]);
+    });
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, count: payload.precarton.length })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (action === 'getPrecarton') {
+    const sheet = ss.getSheetByName('PRECARTON');
+    const rows = sheet.getDataRange().getValues();
+    const result = [];
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r[1] && !r[3]) continue;
+      let fechaVal = r[1];
+      if (fechaVal instanceof Date) {
+        fechaVal = Utilities.formatDate(fechaVal, Session.getScriptTimeZone() || 'GMT-3', 'yyyy-MM-dd');
+      }
+      result.push({
+        dia: r[0] || '',
+        fecha: String(fechaVal || '').split('T')[0].trim(),
+        empresa: r[2] || '',
+        policia: r[3] || '',
+        turno: r[4] || ''
+      });
+    }
+    return ContentService
+      .createTextOutput(JSON.stringify(result))
+      .setMimeType(ContentService.MimeType.JSON);
   }
 
   return ContentService.createTextOutput(JSON.stringify({ ok: true, action: action })).setMimeType(ContentService.MimeType.JSON);

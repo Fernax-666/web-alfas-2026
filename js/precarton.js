@@ -60,6 +60,35 @@
         return `planilla_${empresa}_${anio}_${mes}`;
     }
 
+    /**
+     * Obtiene el nombre del Policía Titular de la cuenta Gmail activa.
+     * @returns {string}
+     */
+    function obtenerPoliciaTitularCuenta() {
+        if (CloudSync && typeof CloudSync.getLinkedGmailAccount === 'function') {
+            const acc = CloudSync.getLinkedGmailAccount();
+            if (acc && acc.policiaTitular) {
+                return String(acc.policiaTitular).trim();
+            }
+        }
+        return "";
+    }
+
+    /**
+     * Determina si un efectivo asignado en el Precartón es el Policía Titular de la cuenta activa.
+     * Si existe un titular configurado y el efectivo es otro compañero, retorna `false` para guardarlo
+     * en la solapa `PRECARTON` y mostrarlo en color gris claro en el calendario.
+     * @param {string} nombrePolicia
+     * @param {string} [titularOverride]
+     * @returns {boolean}
+     */
+    function esPoliciaTitularDeCuenta(nombrePolicia, titularOverride) {
+        const cleanPol = String(nombrePolicia || "").trim().toLowerCase();
+        const titular = String(titularOverride !== undefined ? titularOverride : obtenerPoliciaTitularCuenta()).trim().toLowerCase();
+        if (!titular) return true;
+        return cleanPol === titular;
+    }
+
     function obtenerEtiquetaCompletaPolicia(nombrePol) {
         if (!nombrePol) return "";
         if (nombrePol === "Feriado") return "FERIADO";
@@ -331,6 +360,7 @@
         }
 
         const eventos = safeParse("eventos", []);
+        const precartonRegistros = Storage.loadPrecartonRegistros ? Storage.loadPrecartonRegistros() : safeParse("precarton_registros", []);
         const mesStr = (mes + 1).toString().padStart(2, '0');
         const prefijoFecha = `${anio}-${mesStr}-`;
 
@@ -365,7 +395,18 @@
                         e.extendedProps.empresa === empresa &&
                         e.extendedProps.turno === turno
                     );
-                    if (evRel) valorGuardado = evRel.extendedProps.policia;
+                    if (evRel) {
+                        valorGuardado = evRel.extendedProps.policia;
+                    } else if (Array.isArray(precartonRegistros)) {
+                        const preRel = precartonRegistros.find(r =>
+                            String(r.fecha || "").split("T")[0] === fechaIso &&
+                            String(r.empresa || "") === empresa &&
+                            String(r.turno || "") === turno
+                        );
+                        if (preRel && preRel.policia) {
+                            valorGuardado = preRel.policia;
+                        }
+                    }
                 }
 
                 const td = document.createElement("td");
@@ -403,6 +444,8 @@
                 tagEl.classList.remove("visible");
             }
         }
+        // Persistir en tiempo real para que el cambio quede guardado en PRECARTON / Calendario inmediatamente
+        persistirPlanillaActual(true);
     }
 
     // =========================================================================
@@ -644,25 +687,37 @@
     }
 
     function persistirPlanillaActual(silent = false) {
-        const empresa = document.getElementById("selEmpresa").value;
-        const mes = parseInt(document.getElementById("selMes").value, 10);
-        const anio = parseInt(document.getElementById("selAnio").value, 10);
+        const empresa = document.getElementById("selEmpresa") ? document.getElementById("selEmpresa").value : "";
+        const mes = document.getElementById("selMes") ? parseInt(document.getElementById("selMes").value, 10) : 0;
+        const anio = document.getElementById("selAnio") ? parseInt(document.getElementById("selAnio").value, 10) : new Date().getFullYear();
+        if (!empresa || !empresas[empresa]) return { empresa: "", mes, anio, count: 0, titularCount: 0, precartonOtrosCount: 0 };
+
         const clave = clavePlanilla(empresa, mes, anio);
         const datosPreservar = {};
 
         let eventos = safeParse("eventos", []);
+        let precartonRegistros = Storage.loadPrecartonRegistros ? Storage.loadPrecartonRegistros() : safeParse("precarton_registros", []);
         const mesStr = (mes + 1).toString().padStart(2, '0');
         const prefijoFecha = `${anio}-${mesStr}-`;
 
-        eventos = eventos.filter(ev => {
+        // Limpiar registros previos de este mes y empresa tanto en eventos propios como en solapa PRECARTON
+        eventos = (Array.isArray(eventos) ? eventos : []).filter(ev => {
             const enEsteMes = ev.start && String(ev.start).startsWith(prefijoFecha);
             const deEstaEmpresa = ev.extendedProps && ev.extendedProps.empresa === empresa;
+            return !(enEsteMes && deEstaEmpresa);
+        });
+
+        precartonRegistros = (Array.isArray(precartonRegistros) ? precartonRegistros : []).filter(rec => {
+            const enEsteMes = rec.fecha && String(rec.fecha).startsWith(prefijoFecha);
+            const deEstaEmpresa = String(rec.empresa || "") === empresa;
             return !(enEsteMes && deEstaEmpresa);
         });
 
         const empData = empresas[empresa] || {};
         const selects = document.querySelectorAll(".planilla-table select[data-key]");
         let assignedCount = 0;
+        let titularCount = 0;
+        let precartonOtrosCount = 0;
 
         selects.forEach(sel => {
             const valor = sel.value;
@@ -671,31 +726,49 @@
                 assignedCount++;
 
                 if (valor !== "Feriado") {
-                    const [dia, turnoIdx] = sel.dataset.key.split("_");
-                    const fechaIso = `${prefijoFecha}${dia.padStart(2, '0')}`;
+                    const [diaStr, turnoIdx] = sel.dataset.key.split("_");
+                    const diaNum = parseInt(diaStr, 10);
+                    const fechaIso = `${prefijoFecha}${diaStr.padStart(2, '0')}`;
                     const turnosEmpresa = empData.turnos || [];
                     const turnoStr = turnosEmpresa[parseInt(turnoIdx, 10)];
 
                     if (turnoStr) {
-                        const infoCosto = Calculator.calcularCostoTurno(turnoStr, fechaIso, empData, config);
-                        const nuevoEv = {
-                            title: `${valor}\n${empresa} (${formatearTurno(turnoStr)})`,
-                            start: fechaIso,
-                            allDay: true,
-                            backgroundColor: Utils.ensureDistinctEventColor ? Utils.ensureDistinctEventColor(coloresPolicia[valor], valor) : '#0d9488',
-                            borderColor: Utils.getEmpresaColor ? Utils.getEmpresaColor(empresa) : 'transparent',
-                            extendedProps: {
-                                policia: valor,
+                        if (esPoliciaTitularDeCuenta(valor)) {
+                            // Policía Titular de la cuenta activa -> se guarda en solapa `servicios` (`eventos`) con costo y color propio
+                            const infoCosto = Calculator.calcularCostoTurno(turnoStr, fechaIso, empData, config);
+                            const nuevoEv = {
+                                title: `${valor}\n${empresa} (${formatearTurno(turnoStr)})`,
+                                start: fechaIso,
+                                allDay: true,
+                                backgroundColor: Utils.ensureDistinctEventColor ? Utils.ensureDistinctEventColor(coloresPolicia[valor], valor) : '#0d9488',
+                                borderColor: Utils.getEmpresaColor ? Utils.getEmpresaColor(empresa) : 'transparent',
+                                extendedProps: {
+                                    policia: valor,
+                                    empresa: empresa,
+                                    turno: turnoStr,
+                                    cat: infoCosto.cat,
+                                    cost: infoCosto.cost,
+                                    h: infoCosto.h,
+                                    vh: infoCosto.vh,
+                                    detail: infoCosto.detail
+                                }
+                            };
+                            eventos.push(nuevoEv);
+                            titularCount++;
+                        } else {
+                            // Compañero NO titular -> se guarda en solapa `PRECARTON` (Dia, Fecha, Empresa, Policia, Turno)
+                            // y se visualizará en el Calendario en color gris claro sin alterar costos/KPIs del titular
+                            const fechaObj = new Date(anio, mes, diaNum);
+                            const diaNombre = DIAS[fechaObj.getDay()] || "";
+                            precartonRegistros.push({
+                                dia: diaNombre,
+                                fecha: fechaIso,
                                 empresa: empresa,
-                                turno: turnoStr,
-                                cat: infoCosto.cat,
-                                cost: infoCosto.cost,
-                                h: infoCosto.h,
-                                vh: infoCosto.vh,
-                                detail: infoCosto.detail
-                            }
-                        };
-                        eventos.push(nuevoEv);
+                                policia: valor,
+                                turno: turnoStr
+                            });
+                            precartonOtrosCount++;
+                        }
                     }
                 }
             }
@@ -705,13 +778,24 @@
             localStorage.setItem(clave, JSON.stringify(datosPreservar));
         }
         Storage.saveEventos(eventos);
-        CloudSync.sincronizarPoliciasCloud(policias);
+        if (Storage.savePrecartonRegistros) {
+            Storage.savePrecartonRegistros(precartonRegistros);
+        }
+        if (CloudSync && typeof CloudSync.sincronizarPrecartonCloud === 'function') {
+            CloudSync.sincronizarPrecartonCloud(precartonRegistros);
+        }
+        if (CloudSync && typeof CloudSync.sincronizarPoliciasCloud === 'function') {
+            CloudSync.sincronizarPoliciasCloud(policias);
+        }
         actualizarBarraPrecartonesMes();
 
         if (!silent) {
-            mostrarNotificacion(`Precartón de ${empresa} guardado (${assignedCount} turnos sincronizados al Calendario)`, "var(--secondary)");
+            mostrarNotificacion(
+                `Precartón de ${empresa} guardado (${titularCount} propios + ${precartonOtrosCount} compañeros en PRECARTON/Calendario gris)`,
+                "var(--secondary)"
+            );
         }
-        return { empresa, mes, anio, count: assignedCount };
+        return { empresa, mes, anio, count: assignedCount, titularCount, precartonOtrosCount };
     }
 
     function guardarPlanilla() {
@@ -991,6 +1075,8 @@
 
     return {
         clavePlanilla,
+        obtenerPoliciaTitularCuenta,
+        esPoliciaTitularDeCuenta,
         obtenerEtiquetaCompletaPolicia,
         generarSelect,
         generarPlanilla,
