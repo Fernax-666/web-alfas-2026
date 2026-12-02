@@ -190,7 +190,7 @@ let graficoAnualInstance = null;
 let graficoAnualHorizontalInstance = null;
 let calendar = null;
 let _currentMobileTab = 'agenda';
-let _periodoRapidoHistorial = 'todos';
+let _periodoRapidoHistorial = 'mensual';
 let _servicioPendienteEliminar = null;
 const DELETED_TOMBSTONES_KEY = 'alfa_deleted_servicios_tombstones';
 
@@ -980,7 +980,9 @@ function popularFiltroMeses() {
     }
     if (selectHist) {
         selectHist.innerHTML = optionsHTML;
-        selectHist.value = valHist;
+        selectHist.value = (selectHist.dataset.userChanged)
+            ? valHist
+            : (valHist || todayYyyyMm);
     }
 
     if (selectAnioDash) {
@@ -1051,19 +1053,32 @@ function aplicarPeriodoRapidoHistorial(periodo) {
     });
 
     const mesEl = document.getElementById("filtroMesHistorial");
-    if (mesEl && periodo !== 'mensual') {
-        mesEl.value = "";
+    if (mesEl) {
+        mesEl.dataset.userChanged = "true";
+        if (periodo === 'mensual') {
+            mesEl.value = getLocalYM(new Date());
+        } else {
+            mesEl.value = "";
+        }
     }
     aplicarFiltros();
 }
 
 function onCambioSelectMesHistorial() {
     const mesEl = document.getElementById("filtroMesHistorial");
-    if (mesEl && mesEl.value) {
-        _periodoRapidoHistorial = 'mensual-select';
-        document.querySelectorAll(".quick-period-pills .pill-btn").forEach(btn => {
-            btn.classList.toggle("active", btn.getAttribute("data-period") === 'mensual');
-        });
+    if (mesEl) {
+        mesEl.dataset.userChanged = "true";
+        if (mesEl.value) {
+            _periodoRapidoHistorial = 'mensual-select';
+            document.querySelectorAll(".quick-period-pills .pill-btn").forEach(btn => {
+                btn.classList.toggle("active", btn.getAttribute("data-period") === 'mensual');
+            });
+        } else {
+            _periodoRapidoHistorial = 'todos';
+            document.querySelectorAll(".quick-period-pills .pill-btn").forEach(btn => {
+                btn.classList.toggle("active", btn.getAttribute("data-period") === 'todos');
+            });
+        }
     }
     aplicarFiltros();
 }

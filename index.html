@@ -35,17 +35,17 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
   <!-- Custom Styles & Modular Scripts -->
-  <link rel="stylesheet" href="css/styles.css?v=35">
-  <script src="js/utils/helpers.js?v=35"></script>
-  <script src="js/services/calculator.js?v=35"></script>
-  <script src="js/services/database.js?v=35"></script>
-  <script src="js/services/storage.js?v=35"></script>
-  <script src="js/services/cloudSync.js?v=35"></script>
-  <script src="js/services/exporter.js?v=35"></script>
-  <script src="js/services/platformPc.js?v=35"></script>
-  <script src="js/services/platformApk.js?v=35"></script>
-  <script src="js/services/notifications.js?v=35"></script>
-  <script src="js/scripts.js?v=35"></script>
+  <link rel="stylesheet" href="css/styles.css?v=36">
+  <script src="js/utils/helpers.js?v=36"></script>
+  <script src="js/services/calculator.js?v=36"></script>
+  <script src="js/services/database.js?v=36"></script>
+  <script src="js/services/storage.js?v=36"></script>
+  <script src="js/services/cloudSync.js?v=36"></script>
+  <script src="js/services/exporter.js?v=36"></script>
+  <script src="js/services/platformPc.js?v=36"></script>
+  <script src="js/services/platformApk.js?v=36"></script>
+  <script src="js/services/notifications.js?v=36"></script>
+  <script src="js/scripts.js?v=36"></script>
 </head>
 
 <body data-mobile-tab="agenda">
@@ -124,6 +124,16 @@
       </div>
 
       <div id="calendar"></div>
+
+      <!-- Barra centrada de acciones rápidas (Captura WhatsApp y Nuevo Servicio) debajo del Calendario y sobre Empresas -->
+      <div class="cal-actions-center-bar no-print" data-html2canvas-ignore="true">
+        <button type="button" class="cal-action-circle-btn cal-action-whatsapp" id="btnFabCapturaWhatsapp"
+          onclick="capturarYCompartirCalendarioWhatsApp()" title="Capturar Calendario y Compartir por WhatsApp"
+          aria-label="Capturar Calendario y Compartir por WhatsApp">📸</button>
+        <button type="button" class="cal-action-circle-btn cal-action-add" id="btnFabNuevoServicio"
+          onclick="abrirNuevoServicioRapido()" title="Registrar Nuevo Servicio"
+          aria-label="Registrar Nuevo Servicio">+</button>
+      </div>
 
       <!-- Referencias de Empresas (Precartones) ubicadas abajo con TEXTO MÁS GRANDE Y ACCESIBLE -->
       <div id="leyendaEmpresasCal" class="cal-company-legend-bottom"></div>
@@ -265,11 +275,11 @@
         <div class="quick-period-pills" role="group" aria-label="Filtros rápidos de período">
           <button type="button" class="pill-btn" data-period="semanal"
             onclick="aplicarPeriodoRapidoHistorial('semanal')">Semanal</button>
-          <button type="button" class="pill-btn" data-period="mensual"
+          <button type="button" class="pill-btn active" data-period="mensual"
             onclick="aplicarPeriodoRapidoHistorial('mensual')">Mes</button>
           <button type="button" class="pill-btn" data-period="anual"
             onclick="aplicarPeriodoRapidoHistorial('anual')">Anual</button>
-          <button type="button" class="pill-btn active" data-period="todos"
+          <button type="button" class="pill-btn" data-period="todos"
             onclick="aplicarPeriodoRapidoHistorial('todos')">Todos</button>
         </div>
       </div>
@@ -300,13 +310,6 @@
       </div>
     </div>
   </div>
-
-  <!-- BOTONES FLOTANTES (FAB) EN ZONA DEL CALENDARIO -->
-  <button type="button" class="mobile-fab-whatsapp" id="btnFabCapturaWhatsapp"
-    onclick="capturarYCompartirCalendarioWhatsApp()" title="Capturar Calendario y Compartir por WhatsApp"
-    aria-label="Capturar Calendario y Compartir por WhatsApp">📸</button>
-  <button type="button" class="mobile-fab-add" onclick="abrirNuevoServicioRapido()" title="Registrar Nuevo Servicio"
-    aria-label="Registrar Nuevo Servicio">+</button>
 
   <!-- BARRA DE NAVEGACIÓN INFERIOR CON LOS 5 ÍCONOS PERSONALIZADOS SEGÚN SU CARÁTULA (AGENDA, GRÁFICOS, HISTORIAL, PRECARTÓN, CONFIG.) -->
   <nav class="mobile-bottom-nav" aria-label="Navegación principal móvil">

@@ -273,6 +273,26 @@ async function runTestSuite() {
         "styles.css define la clase gris claro (.alfa-cal-event-precarton-otro) diferenciando a los compañeros del titular"
     );
 
+    // 9. Historial filtrado por mes actual predefinido, botones centrados entre Calendario y Empresas, y botones del calendario más grandes en móvil
+    const scriptsJs = fs.readFileSync(path.resolve(__dirname, '../js/scripts.js'), 'utf8');
+    assertEqual(
+        scriptsJs.includes("let _periodoRapidoHistorial = 'mensual';") &&
+        indexHtml.includes('class="pill-btn active" data-period="mensual"'),
+        true,
+        "Solapa Historial inicia predefinida filtrando por el mes actual"
+    );
+    assertEqual(
+        indexHtml.indexOf('id="calendar"') < indexHtml.indexOf('class="cal-actions-center-bar') &&
+        indexHtml.indexOf('class="cal-actions-center-bar') < indexHtml.indexOf('id="leyendaEmpresasCal"'),
+        true,
+        "En Agenda los botones circulares 📸 y + están centrados entre el Calendario y las referencias de Empresas"
+    );
+    assertEqual(
+        stylesCss.includes('min-height: 32px !important;') && stylesCss.includes('font-size: 0.78rem !important;'),
+        true,
+        "Los botones de navegación del calendario (< > Hoy Mes Sem) tienen mayor tamaño táctil en pantalla móvil"
+    );
+
     console.log(`\n=== RESUMEN FINAL QA V16: ${passed} PASARON | ${failed} FALLARON ===`);
     return failed === 0;
 }

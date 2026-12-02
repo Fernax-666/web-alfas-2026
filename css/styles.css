@@ -1243,7 +1243,50 @@ html[data-theme="dark"] .upcoming-service-banner {
     background-color: rgba(245, 158, 11, 0.15) !important;
 }
 
-/* Botones flotantes (FABs) estilo Imagen 4 */
+/* Barra centrada de acciones rápidas debajo del Calendario y sobre Empresas (Imagen muestra) */
+.cal-actions-center-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 8px 0 4px;
+    flex-shrink: 0;
+}
+
+.cal-action-circle-btn {
+    width: 48px;
+    height: 48px;
+    min-height: 48px !important;
+    padding: 0 !important;
+    border-radius: 50%;
+    border: none;
+    color: #ffffff;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.cal-action-circle-btn:active {
+    transform: scale(0.95);
+}
+
+.cal-action-whatsapp {
+    background: #22c55e;
+    font-size: 1.3rem;
+    box-shadow: 0 5px 14px rgba(34, 197, 94, 0.36);
+}
+
+.cal-action-add {
+    background: var(--primary);
+    font-size: 1.65rem;
+    line-height: 1;
+    box-shadow: 0 5px 14px rgba(37, 99, 235, 0.36);
+}
+
+/* Botones flotantes (FABs) heredados */
 .mobile-bottom-nav {
     display: none;
 }
@@ -1527,25 +1570,40 @@ html[data-theme="dark"] .upcoming-service-banner {
         border-radius: 5px;
     }
 
-    /* Toolbar de FullCalendar en 1 sola línea compacta */
+    /* Toolbar de FullCalendar en 1 sola línea con botones más grandes y táctiles (Imagen 2) */
     .fc .fc-toolbar.fc-header-toolbar {
         flex-direction: row !important;
         justify-content: space-between !important;
         align-items: center !important;
-        margin-bottom: 2px !important;
+        margin-bottom: 4px !important;
         gap: 4px !important;
         flex-shrink: 0;
     }
 
     .fc .fc-toolbar-title {
-        font-size: 0.8rem !important;
+        font-size: 0.86rem !important;
+        font-weight: 700 !important;
         text-align: center;
+        white-space: nowrap;
     }
 
     .fc .fc-button {
-        padding: 1px 5px !important;
-        font-size: 0.64rem !important;
-        min-height: 23px !important;
+        padding: 4px 10px !important;
+        font-size: 0.78rem !important;
+        font-weight: 700 !important;
+        min-height: 32px !important;
+        border-radius: 7px !important;
+    }
+
+    .cal-actions-center-bar {
+        gap: 16px;
+        padding: 5px 0 3px;
+    }
+
+    .cal-action-circle-btn {
+        width: 46px;
+        height: 46px;
+        min-height: 46px !important;
     }
 
     .fc .fc-col-header-cell-cushion {
@@ -1563,10 +1621,10 @@ html[data-theme="dark"] .upcoming-service-banner {
         line-height: 1;
     }
 
-    /* IMAGEN 3: El calendario ocupa todo el espacio vertical disponible en pantalla sin provocar scroll */
+    /* El calendario ocupa todo el espacio vertical disponible en pantalla sin provocar scroll */
     .fc .fc-daygrid-day-frame {
         height: 100% !important;
-        min-height: clamp(50px, 8.8dvh, 84px) !important;
+        min-height: clamp(44px, 7.6dvh, 76px) !important;
     }
 
     /* Etiquetas de Eventos en el Calendario APK:
