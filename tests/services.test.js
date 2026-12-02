@@ -219,6 +219,11 @@ async function runTestSuite() {
     // 8. Solapa PRECARTON (compañeros no titulares en gris claro en el calendario sin alterar KPIs del titular)
     const gasCode = fs.readFileSync(path.resolve(__dirname, '../bdd/GoogleAppsScript_AutoSheet.gs'), 'utf8');
     assertEqual(
+        CloudSync.getEndpointUrl(),
+        "https://script.google.com/macros/s/AKfycbzB38OfpQ_-Dx_SoL8GU7Q8p2vZ-oD1kNSXbPljfGUk9fDVll2K3uQXPq88-rVJdmTC/exec",
+        "CloudSync apunta a la nueva implementación de Google Apps Script (2 dic 2026 con soporte PRECARTON)"
+    );
+    assertEqual(
         CloudSync.SHEET_STRUCTURE_SCHEMA.PRECARTON,
         ['Dia', 'Fecha', 'Empresa', 'Policia', 'Turno'],
         "SHEET_STRUCTURE_SCHEMA define la solapa PRECARTON con las 5 columnas exactas (Dia, Fecha, Empresa, Policia, Turno)"

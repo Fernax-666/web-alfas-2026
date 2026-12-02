@@ -14,9 +14,10 @@
     }
 }(typeof self !== 'undefined' ? self : this, function () {
 
-    const DEFAULT_GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbw2QbxTAlP_k_76-zpeDhdrSGvX0PbZpbNyOpvrS94xd1S_FMW-COmpXqh738Ty2Bpneg/exec";
+    const DEFAULT_GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbzB38OfpQ_-Dx_SoL8GU7Q8p2vZ-oD1kNSXbPljfGUk9fDVll2K3uQXPq88-rVJdmTC/exec";
     const LEGACY_GOOGLE_SHEET_URLS = [
-        "https://script.google.com/macros/s/AKfycbzIc0RqibgvDtP8gK_G_B9d37DGNXJ-1_bctDGsZwAXT9AE2cjmPEnynFI54UmBJ2xy_w/exec"
+        "https://script.google.com/macros/s/AKfycbzIc0RqibgvDtP8gK_G_B9d37DGNXJ-1_bctDGsZwAXT9AE2cjmPEnynFI54UmBJ2xy_w/exec",
+        "https://script.google.com/macros/s/AKfycbw2QbxTAlP_k_76-zpeDhdrSGvX0PbZpbNyOpvrS94xd1S_FMW-COmpXqh738Ty2Bpneg/exec"
     ];
     const CUSTOM_ENDPOINT_KEY = "alfa_cloud_endpoint_url";
     const GMAIL_ACCOUNT_KEY = "alfa_linked_gmail_account";
