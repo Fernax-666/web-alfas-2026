@@ -704,10 +704,82 @@
     }
 
     /**
+     * Controla el modal visual de proceso paso a paso mientras se vincula Gmail,
+     * se verifica Google Sheets y se rastrea la ubicación del archivo, impidiendo
+     * que el usuario toque otra acción hasta ver el cuadro final de activado.
+     * @param {{open?: boolean, step?: number, title?: string, detail?: string, percent?: number, done?: boolean}} state
+     */
+    function actualizarProcesoVinculacionUI({ open = true, step = 1, title = "", detail = "", percent = 15, done = false } = {}) {
+        const modal = document.getElementById("modalProcesoVinculacionGmail");
+        const spinner = document.getElementById("spinnerProcesoVinculacionGmail");
+        const titleEl = document.getElementById("tituloProcesoVinculacionGmail");
+        const detailEl = document.getElementById("detalleProcesoVinculacionGmail");
+        const fillEl = document.getElementById("barraProcesoVinculacionFill");
+        const hintEl = document.getElementById("hintProcesoVinculacionGmail");
+        const btnUnif = document.getElementById("btnUnificadoGmailCloud");
+
+        if (!open) {
+            if (modal) modal.style.display = "none";
+            if (btnUnif) {
+                btnUnif.disabled = false;
+                btnUnif.textContent = "🔗 Vincular Gmail, Rastrear y Verificar + Chequear Servidor";
+            }
+            return;
+        }
+
+        if (modal) modal.style.display = "flex";
+        if (btnUnif) {
+            btnUnif.disabled = true;
+            btnUnif.textContent = done ? "✅ Vinculación Activada" : "⏳ Procesando vinculación...";
+        }
+        if (titleEl && title) titleEl.textContent = title;
+        if (detailEl && detail) detailEl.textContent = detail;
+        if (fillEl) fillEl.style.width = `${Math.max(10, Math.min(100, Number(percent) || 15))}%`;
+
+        if (spinner) {
+            if (done) {
+                spinner.classList.add("done");
+                spinner.textContent = "✓";
+            } else {
+                spinner.classList.remove("done");
+                spinner.textContent = "";
+            }
+        }
+        if (hintEl) {
+            hintEl.textContent = done
+                ? "✅ Proceso finalizado. Mostrando tu cuadro de cuenta activada..."
+                : "Por favor aguarde sin tocar otra opción hasta ver el cuadro de activado...";
+        }
+
+        const stepLabels = [
+            "1. Vinculando cuenta Gmail y Policía Predefinido",
+            "2. Creando / verificando planilla en Google Drive",
+            "3. Chequeando servidor activo y estructura de solapas",
+            "4. Rastreando archivo en la nube y activando alertas"
+        ];
+        stepLabels.forEach((lbl, idx) => {
+            const stepNum = idx + 1;
+            const li = document.getElementById(`stepLink${stepNum}`);
+            if (!li) return;
+            li.classList.remove("active", "done");
+            if (done || stepNum < step) {
+                li.classList.add("done");
+                li.textContent = `✅ ${lbl}`;
+            } else if (stepNum === step) {
+                li.classList.add("active");
+                li.textContent = `⏳ ${lbl}...`;
+            } else {
+                li.textContent = `○ ${lbl}`;
+            }
+        });
+    }
+
+    /**
      * Acción unificada en un solo botón:
      * 1. Vincula la cuenta de Gmail y registra/fija el Policía Predefinido.
-     * 2. Chequea el servidor activo de Google Apps Script y verifica/crea la estructura de 4 solapas (`servicios`, `POLICIA`, `EMPRESAS`, `TARIFAS`).
+     * 2. Chequea el servidor activo de Google Apps Script y verifica/crea la estructura de solapas.
      * 3. Rastrea y verifica en vivo la ubicación del archivo en Google Drive y en Base Local.
+     * Muestra en todo momento el progreso paso a paso hasta desplegar el cuadro de activado.
      */
     async function vincularRastrearYChequearServidorUnificado() {
         const inputEmail = document.getElementById("inputGmailCuenta");
@@ -741,8 +813,6 @@
             inicializarListasEntidades();
         }
 
-        mostrarNotificacion(`🔗 Vinculando ${email}, chequeando servidor y rastreando archivo de 4 solapas...`, "var(--primary)");
-
         const inputDirectUrl = document.getElementById("inputDirectGoogleSheetUrl");
         const directSheetUrl = (inputDirectUrl && inputDirectUrl.value.trim().includes("docs.google.com/spreadsheets"))
             ? inputDirectUrl.value.trim()
@@ -751,46 +821,100 @@
         const evs = safeParse("eventos", []);
         const snapshot = { config, policias, empresas, eventos: evs };
 
-        // 1. Vinculación y creación/sincronización de planilla en la nube
-        const res = await CloudSync.vincularGmailYCrearSheet({
-            email,
-            policiaTitular,
-            snapshot
-        });
-
-        if (directSheetUrl) {
-            CloudSync.saveLinkedGmailAccount({
-                ...(res.account || {}),
-                email,
-                policiaTitular,
-                sheetUrl: directSheetUrl
+        try {
+            // Paso 1: Inicio de vinculación
+            actualizarProcesoVinculacionUI({
+                open: true,
+                step: 1,
+                percent: 20,
+                title: "Vinculando cuenta Gmail...",
+                detail: `Configurando perfil ${email} (${policiaTitular})...`
             });
-        }
 
-        // 2. Chequeo de servidor activo y sincronización de estructura de 4 solapas
-        if (CloudSync && typeof CloudSync.verificarYCrearEstructuraSheetCloud === 'function') {
-            await CloudSync.verificarYCrearEstructuraSheetCloud({
+            // Paso 2: Creación/vinculación de planilla en Google Drive
+            actualizarProcesoVinculacionUI({
+                open: true,
+                step: 2,
+                percent: 45,
+                title: "Conectando con Google Drive...",
+                detail: `Creando / verificando planilla en la nube para ${email}...`
+            });
+            const res = await CloudSync.vincularGmailYCrearSheet({
                 email,
                 policiaTitular,
                 snapshot
             });
+
+            if (directSheetUrl) {
+                CloudSync.saveLinkedGmailAccount({
+                    ...(res.account || {}),
+                    email,
+                    policiaTitular,
+                    sheetUrl: directSheetUrl
+                });
+            }
+
+            // Paso 3: Chequeo de servidor activo y estructura de solapas
+            actualizarProcesoVinculacionUI({
+                open: true,
+                step: 3,
+                percent: 72,
+                title: "Verificando servidor Google Sheets...",
+                detail: "Validando estructura de solapas (servicios, POLICIA, EMPRESAS, TARIFAS, PRECARTON)..."
+            });
+            if (CloudSync && typeof CloudSync.verificarYCrearEstructuraSheetCloud === 'function') {
+                await CloudSync.verificarYCrearEstructuraSheetCloud({
+                    email,
+                    policiaTitular,
+                    snapshot
+                });
+            }
+
+            // Paso 4: Rastreo en vivo y programación de alertas
+            actualizarProcesoVinculacionUI({
+                open: true,
+                step: 4,
+                percent: 90,
+                title: "Finalizando activación...",
+                detail: "Rastreando archivo en Google Drive y programando alertas..."
+            });
+            const diag = await ejecutarRastreoYDiagnosticoRealSheet();
+
+            cargarEstadoCuentaGmailUI();
+            actualizarEstadoBaseDatosUI();
+
+            if (Notifications && typeof Notifications.scheduleServiceReminders === 'function') {
+                await Notifications.scheduleServiceReminders(evs, { policiaTitular });
+            }
+
+            // Completado 100%: mostrar confirmación visual breve y llevar la vista al cuadro de activado
+            actualizarProcesoVinculacionUI({
+                open: true,
+                step: 4,
+                percent: 100,
+                done: true,
+                title: "¡Cuenta Vinculada y Activada!",
+                detail: `${email} • Planilla lista (${diag ? diag.remoteTurnosCount : evs.length} turnos sincronizados)`
+            });
+
+            await new Promise(resolve => setTimeout(resolve, 850));
+            actualizarProcesoVinculacionUI({ open: false });
+
+            const bannerActivado = document.getElementById("gmailCuentaActivaBanner");
+            if (bannerActivado && typeof bannerActivado.scrollIntoView === 'function') {
+                bannerActivado.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+
+            mostrarNotificacion(
+                `✅ Vinculado, Servidor Chequeado y Archivo Rastreado (${diag ? diag.remoteTurnosCount : evs.length} turnos sincronizados)`,
+                "var(--secondary)"
+            );
+            return { ok: true, linkResult: res, diag };
+        } catch (err) {
+            actualizarProcesoVinculacionUI({ open: false });
+            mostrarNotificacion("No se pudo completar la vinculación con Google Sheets. Verifique su conexión e intente nuevamente.", "var(--danger)");
+            return { ok: false, error: err && err.message ? err.message : String(err) };
         }
-
-        // 3. Rastreo y verificación en vivo de ubicación (Base Local vs Google Drive)
-        const diag = await ejecutarRastreoYDiagnosticoRealSheet();
-
-        cargarEstadoCuentaGmailUI();
-        actualizarEstadoBaseDatosUI();
-
-        if (Notifications && typeof Notifications.scheduleServiceReminders === 'function') {
-            await Notifications.scheduleServiceReminders(evs, { policiaTitular });
-        }
-
-        mostrarNotificacion(
-            `✅ Vinculado, Servidor Chequeado y Archivo Rastreado (${diag ? diag.remoteTurnosCount : evs.length} turnos sincronizados)`,
-            "var(--secondary)"
-        );
-        return { ok: true, linkResult: res, diag };
     }
 
     async function vincularCuentaGmailYCrearSheet() {
@@ -1470,7 +1594,17 @@
         }
     }
 
+    function actualizarVersionGitAcercaDeUI() {
+        const lbl = document.getElementById("lblAcercaDeGitVersion");
+        if (!lbl) return;
+        const info = (typeof window !== 'undefined' && window.AlfaBuildInfo) ? window.AlfaBuildInfo : null;
+        if (info && info.displayVersion) {
+            lbl.textContent = info.displayVersion;
+        }
+    }
+
     function abrirModalAcercaDe() {
+        actualizarVersionGitAcercaDeUI();
         const modal = document.getElementById("modalAcercaDeAlfas");
         if (modal) modal.style.display = "flex";
     }
@@ -1483,6 +1617,7 @@
 
     function init() {
         if (typeof document === 'undefined') return;
+        actualizarVersionGitAcercaDeUI();
         const activeTheme = Utils.applyTheme(Utils.getSavedTheme());
         actualizarBotonesTemaUI(activeTheme);
         const savedCover = Utils.getSavedSplashCover();

@@ -293,6 +293,27 @@ async function runTestSuite() {
         "Los botones de navegación del calendario (< > Hoy Mes Sem) tienen mayor tamaño táctil en pantalla móvil"
     );
 
+    // 10. Proceso visual paso a paso al vincular Gmail y versión automática por Git en Acerca de Alfas
+    const buildInfoMod = require('../js/utils/buildInfo.js');
+    assertEqual(
+        Boolean(buildInfoMod && buildInfoMod.gitRevision > 0 && buildInfoMod.gitCommit && buildInfoMod.displayVersion.includes('Git Rev. #')),
+        true,
+        "build-apk-assets.js genera automáticamente js/utils/buildInfo.js con la versión de cambios por Git"
+    );
+    assertEqual(
+        configHtml.includes('id="modalProcesoVinculacionGmail"') &&
+        configHtml.includes('id="barraProcesoVinculacionFill"') &&
+        configHtml.includes('id="stepLink4"'),
+        true,
+        "Configuraciones.html muestra el modal visual de proceso en vivo (4 pasos) al vincular Gmail hasta mostrar el cuadro de activado"
+    );
+    assertEqual(
+        configHtml.includes('id="lblAcercaDeGitVersion"') &&
+        configHtml.includes('js/utils/buildInfo.js'),
+        true,
+        "Acerca de Alfas muestra dinámicamente la versión de cambios por Git"
+    );
+
     console.log(`\n=== RESUMEN FINAL QA V16: ${passed} PASARON | ${failed} FALLARON ===`);
     return failed === 0;
 }

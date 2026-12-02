@@ -14,17 +14,18 @@
   <link rel="apple-touch-icon" href="img/icons/p1_icon_3.png">
   <!-- SheetJS (XLSX) para generar el archivo físico de 4 solapas (servicios, POLICIA, EMPRESAS, TARIFAS) compatible con Google Sheets / Drive -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="css/styles.css?v=36">
-  <script src="js/utils/helpers.js?v=36"></script>
-  <script src="js/services/calculator.js?v=36"></script>
-  <script src="js/services/database.js?v=36"></script>
-  <script src="js/services/storage.js?v=36"></script>
-  <script src="js/services/cloudSync.js?v=36"></script>
-  <script src="js/services/exporter.js?v=36"></script>
-  <script src="js/services/platformPc.js?v=36"></script>
-  <script src="js/services/platformApk.js?v=36"></script>
-  <script src="js/services/notifications.js?v=36"></script>
-  <script src="js/configuraciones.js?v=36"></script>
+  <link rel="stylesheet" href="css/styles.css?v=37">
+  <script src="js/utils/buildInfo.js?v=37"></script>
+  <script src="js/utils/helpers.js?v=37"></script>
+  <script src="js/services/calculator.js?v=37"></script>
+  <script src="js/services/database.js?v=37"></script>
+  <script src="js/services/storage.js?v=37"></script>
+  <script src="js/services/cloudSync.js?v=37"></script>
+  <script src="js/services/exporter.js?v=37"></script>
+  <script src="js/services/platformPc.js?v=37"></script>
+  <script src="js/services/platformApk.js?v=37"></script>
+  <script src="js/services/notifications.js?v=37"></script>
+  <script src="js/configuraciones.js?v=37"></script>
 </head>
 
 <body>
@@ -513,6 +514,26 @@
     </div>
   </div>
 
+  <!-- MODAL DE PROCESO EN VIVO AL VINCULAR GMAIL Y VERIFICAR GOOGLE SHEETS -->
+  <div id="modalProcesoVinculacionGmail" class="modal-overlay" role="dialog" aria-modal="true"
+    aria-labelledby="tituloProcesoVinculacionGmail">
+    <div class="modal gmail-process-modal">
+      <div id="spinnerProcesoVinculacionGmail" class="gmail-spinner" aria-hidden="true"></div>
+      <h3 id="tituloProcesoVinculacionGmail" class="about-modal-title">Vinculando cuenta Gmail...</h3>
+      <p id="detalleProcesoVinculacionGmail" class="text-muted-sm margin-0">Iniciando conexión segura con Google Sheets...</p>
+      <div class="gmail-progress-track">
+        <div id="barraProcesoVinculacionFill" class="gmail-progress-fill"></div>
+      </div>
+      <ul class="gmail-progress-steps">
+        <li id="stepLink1" class="gmail-step-item">1. Vinculando cuenta Gmail y Policía Predefinido</li>
+        <li id="stepLink2" class="gmail-step-item">2. Creando / verificando planilla en Google Drive</li>
+        <li id="stepLink3" class="gmail-step-item">3. Chequeando servidor activo y estructura de solapas</li>
+        <li id="stepLink4" class="gmail-step-item">4. Rastreando archivo en la nube y activando alertas</li>
+      </ul>
+      <p id="hintProcesoVinculacionGmail" class="gmail-process-wait-hint">Por favor aguarde sin tocar otra opción hasta ver el cuadro de activado...</p>
+    </div>
+  </div>
+
   <!-- MODAL ACERCA DE -->
   <div id="modalAcercaDeAlfas" class="modal-overlay" onclick="cerrarModalAcercaDe(event)">
     <div class="modal modal-confirm-sm about-modal-card">
@@ -521,6 +542,7 @@
       <h3 class="about-modal-title">Acerca de Alfas</h3>
       <p class="about-modal-author">Desarrollado por Fernando Olivera 2026</p>
       <p class="about-modal-subtitle">Gestión de Servicios Adicionales • Alfas</p>
+      <div id="lblAcercaDeGitVersion" class="about-modal-git-badge">v2.2.0 • Git Rev. #34</div>
       <button type="button" class="btn-primary btn-full-sm" onclick="cerrarModalAcercaDe()">Cerrar</button>
     </div>
   </div>

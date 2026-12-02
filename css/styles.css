@@ -950,7 +950,110 @@ body.pdf-mode .event-past-month { opacity: 1 !important; }
 .about-modal-subtitle {
     font-size: 0.8rem;
     color: var(--text-muted);
+    margin-bottom: 10px;
+}
+
+.about-modal-git-badge {
+    display: inline-block;
+    font-family: monospace;
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--primary);
+    background: rgba(37, 99, 235, 0.1);
+    border: 1px solid rgba(37, 99, 235, 0.25);
+    border-radius: 999px;
+    padding: 4px 12px;
     margin-bottom: 16px;
+}
+
+/* Modal de proceso en vivo al vincular Gmail y verificar Google Sheets */
+.gmail-process-modal {
+    max-width: 400px;
+    text-align: center;
+    padding: 24px 20px;
+}
+
+.gmail-spinner {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 4px solid rgba(37, 99, 235, 0.18);
+    border-top-color: var(--primary);
+    margin: 0 auto 14px;
+    animation: alfaSpin 0.85s linear infinite;
+}
+
+.gmail-spinner.done {
+    border-color: #16a34a;
+    border-top-color: #16a34a;
+    animation: none;
+    background: #dcfce7;
+    color: #16a34a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    font-weight: 800;
+}
+
+@keyframes alfaSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.gmail-progress-track {
+    width: 100%;
+    height: 8px;
+    background: rgba(148, 163, 184, 0.25);
+    border-radius: 999px;
+    overflow: hidden;
+    margin: 10px 0 12px;
+}
+
+.gmail-progress-fill {
+    height: 100%;
+    width: 15%;
+    background: linear-gradient(90deg, var(--primary), #16a34a);
+    border-radius: 999px;
+    transition: width 0.35s ease;
+}
+
+.gmail-progress-steps {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 12px;
+    text-align: left;
+    font-size: 0.78rem;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.gmail-step-item {
+    padding: 6px 8px;
+    border-radius: 7px;
+    background: rgba(148, 163, 184, 0.1);
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.gmail-step-item.active {
+    background: rgba(37, 99, 235, 0.12);
+    color: var(--primary);
+    font-weight: 700;
+}
+
+.gmail-step-item.done {
+    background: rgba(22, 163, 74, 0.12);
+    color: #15803d;
+    font-weight: 600;
+}
+
+.gmail-process-wait-hint {
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    margin: 0;
 }
 .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 6px; }
 .margin-0 { margin: 0 !important; }
