@@ -193,6 +193,8 @@ let _currentMobileTab = 'agenda';
 let _periodoRapidoHistorial = 'mensual';
 let _servicioPendienteEliminar = null;
 const DELETED_TOMBSTONES_KEY = 'alfa_deleted_servicios_tombstones';
+const FIRST_RUN_ONBOARDING_KEY = 'alfa_first_run_onboarding_done';
+const LOCAL_TITULAR_KEY = 'alfa_usuario_titular_local';
 
 function buildDeletedServiceKey(fecha, policia, empresa, turno) {
     const f = String(fecha || "").split("T")[0].trim();
@@ -430,7 +432,8 @@ function abrirNuevoServicioRapido() {
 }
 
 /**
- * Obtiene el policía titular predefinido asociado a la cuenta Gmail vinculada.
+ * Obtiene el policía titular predefinido asociado a la cuenta Gmail vinculada
+ * o al usuario titular local configurado en el primer inicio.
  * @returns {string}
  */
 function obtenerPoliciaTitularPredefinido() {
@@ -440,7 +443,64 @@ function obtenerPoliciaTitularPredefinido() {
             return String(acc.policiaTitular).trim();
         }
     }
+    if (typeof localStorage !== 'undefined') {
+        const localTitular = localStorage.getItem(LOCAL_TITULAR_KEY);
+        if (localTitular && localTitular.trim()) {
+            return localTitular.trim();
+        }
+    }
     return "";
+}
+
+/**
+ * Determina si debe mostrarse el cartel informativo de primer inicio (por única vez al instalar la APK/app),
+ * invitando a crear el Usuario Titular (obligatorio) y opcionalmente vincular Gmail.
+ * @param {Storage} [storageOverride] - Almacenamiento opcional para pruebas unitarias.
+ * @returns {boolean}
+ */
+function shouldShowFirstRunOnboarding(storageOverride) {
+    const store = storageOverride || (typeof localStorage !== 'undefined' ? localStorage : null);
+    if (!store || typeof store.getItem !== 'function') return false;
+    if (store.getItem(FIRST_RUN_ONBOARDING_KEY) === 'true') return false;
+    if (store.getItem(LOCAL_TITULAR_KEY)) return false;
+    if (!storageOverride) {
+        if (obtenerPoliciaTitularPredefinido()) return false;
+        if (CloudSync && typeof CloudSync.hasLinkedPersonalCloudAccount === 'function' && CloudSync.hasLinkedPersonalCloudAccount()) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/**
+ * Muestra por única vez el modal de bienvenida en el primer inicio tras instalar la aplicación.
+ * @returns {boolean} `true` si se mostró el modal.
+ */
+function mostrarCartelPrimerInicioSiCorresponde() {
+    if (!shouldShowFirstRunOnboarding()) return false;
+    const modal = document.getElementById("modalBienvenidaPrimerInicio");
+    if (modal) {
+        modal.style.display = "flex";
+        return true;
+    }
+    return false;
+}
+
+/**
+ * Marca el onboarding inicial como visto (única vez) y redirige directamente a
+ * Configuraciones -> Sección 1 (Base de Datos Local, Nube Gmail y Usuario Titular).
+ */
+function irAConfiguracionPrimerInicio() {
+    if (typeof localStorage !== 'undefined') {
+        try {
+            localStorage.setItem(FIRST_RUN_ONBOARDING_KEY, 'true');
+        } catch (_) {}
+    }
+    const modal = document.getElementById("modalBienvenidaPrimerInicio");
+    if (modal) modal.style.display = "none";
+    if (typeof window !== 'undefined' && window.location) {
+        window.location.href = 'Configuraciones.html?onboarding=1&section=1';
+    }
 }
 
 /**
@@ -1642,7 +1702,15 @@ function actualizarEstadoBaseDatosUI() {
             gmailBadge.title = `${acc.email}${acc.policiaTitular ? ' • ' + acc.policiaTitular : ''}`;
             gmailBadge.classList.remove("display-none");
         } else {
-            gmailBadge.classList.add("display-none");
+            const localTitular = obtenerPoliciaTitularPredefinido();
+            if (localTitular) {
+                const shortPol = Utils.abreviarNombrePolicia ? Utils.abreviarNombrePolicia(localTitular) : localTitular;
+                gmailBadge.textContent = `👤 ${shortPol}`;
+                gmailBadge.title = `Usuario Titular Local: ${localTitular}`;
+                gmailBadge.classList.remove("display-none");
+            } else {
+                gmailBadge.classList.add("display-none");
+            }
         }
     }
 }
@@ -1653,7 +1721,10 @@ function actualizarEstadoBaseDatosUI() {
 function inicializarPortadaUnicaAlInicio() {
     const overlay = document.getElementById("splashScreenOverlay");
     const img = document.getElementById("splashScreenImg");
-    if (!overlay || !Utils.shouldShowSplashOnce) return;
+    if (!overlay || !Utils.shouldShowSplashOnce) {
+        mostrarCartelPrimerInicioSiCorresponde();
+        return;
+    }
 
     if (Utils.shouldShowSplashOnce(true)) {
         const coverId = Utils.getSavedSplashCover ? Utils.getSavedSplashCover() : 'portada_1';
@@ -1666,6 +1737,8 @@ function inicializarPortadaUnicaAlInicio() {
         setTimeout(() => {
             cerrarPortadaInicio();
         }, 2400);
+    } else {
+        mostrarCartelPrimerInicioSiCorresponde();
     }
 }
 
@@ -1676,6 +1749,7 @@ function cerrarPortadaInicio() {
         setTimeout(() => {
             overlay.classList.add("display-none");
             overlay.classList.remove("splash-fade-out");
+            mostrarCartelPrimerInicioSiCorresponde();
         }, 320);
     }
 }
@@ -1931,7 +2005,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
                 const acc = CloudSync.getLinkedGmailAccount ? CloudSync.getLinkedGmailAccount() : null;
                 window.posicionarCalendarioEnServicio = posicionarCalendarioEnServicio;
                 Notifications.initNotificationEngine({
-                    policiaTitular: (acc && acc.policiaTitular) ? acc.policiaTitular : "",
+                    policiaTitular: obtenerPoliciaTitularPredefinido(),
                     fetchCloudServices: () => CloudSync.obtenerServiciosCloud(),
                     getLocalEvents: () => calendar
                         ? calendar.getEvents().filter(e => !(e.extendedProps && e.extendedProps.isPrecartonOtro))
@@ -1981,6 +2055,11 @@ if (typeof module !== 'undefined' && module.exports) {
         buildPrecartonCalendarEvents,
         computeWeekdayBarStats,
         obtenerPoliciaTitularPredefinido,
+        shouldShowFirstRunOnboarding,
+        mostrarCartelPrimerInicioSiCorresponde,
+        irAConfiguracionPrimerInicio,
+        FIRST_RUN_ONBOARDING_KEY,
+        LOCAL_TITULAR_KEY,
         eliminarServicioDeListaYCalendario,
         solicitarConfirmacionEliminarServicio,
         ejecutarEliminacionServicioConfirmada,

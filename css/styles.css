@@ -1055,6 +1055,64 @@ body.pdf-mode .event-past-month { opacity: 1 !important; }
     color: var(--text-muted);
     margin: 0;
 }
+
+/* Modal informativo de primera instalación / primer inicio (Onboarding único) */
+.onboarding-modal-card {
+    max-width: 400px;
+    text-align: center;
+    padding: 24px 20px;
+}
+
+.onboarding-intro {
+    font-size: 0.84rem;
+    color: var(--text-muted);
+    margin-bottom: 14px;
+    line-height: 1.45;
+}
+
+.onboarding-steps-box {
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.onboarding-step-row {
+    background: rgba(37, 99, 235, 0.06);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.onboarding-badge-req {
+    display: inline-block;
+    align-self: flex-start;
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.onboarding-badge-opt {
+    display: inline-block;
+    align-self: flex-start;
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #dbeafe;
+    color: #1d4ed8;
+}
 .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 6px; }
 .margin-0 { margin: 0 !important; }
 .flex-center-gap-10 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

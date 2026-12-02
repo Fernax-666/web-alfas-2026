@@ -18,6 +18,7 @@
     const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
     const FOTOS_PRECARTON_KEY = 'alfa_fotos_precarton_guardadas';
+    const LOCAL_TITULAR_KEY = 'alfa_usuario_titular_local';
 
     const Utils = (typeof window !== 'undefined' && window.AlfaUtils) ? window.AlfaUtils : (typeof require === 'function' ? require('./utils/helpers.js') : {});
     const Calculator = (typeof window !== 'undefined' && window.AlfaCalculator) ? window.AlfaCalculator : (typeof require === 'function' ? require('./services/calculator.js') : {});
@@ -69,6 +70,12 @@
             const acc = CloudSync.getLinkedGmailAccount();
             if (acc && acc.policiaTitular) {
                 return String(acc.policiaTitular).trim();
+            }
+        }
+        if (typeof localStorage !== 'undefined') {
+            const localTitular = localStorage.getItem(LOCAL_TITULAR_KEY);
+            if (localTitular && localTitular.trim()) {
+                return localTitular.trim();
             }
         }
         return "";

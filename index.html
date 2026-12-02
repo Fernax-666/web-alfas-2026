@@ -35,17 +35,17 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
   <!-- Custom Styles & Modular Scripts -->
-  <link rel="stylesheet" href="css/styles.css?v=37">
-  <script src="js/utils/helpers.js?v=37"></script>
-  <script src="js/services/calculator.js?v=37"></script>
-  <script src="js/services/database.js?v=37"></script>
-  <script src="js/services/storage.js?v=37"></script>
-  <script src="js/services/cloudSync.js?v=37"></script>
-  <script src="js/services/exporter.js?v=37"></script>
-  <script src="js/services/platformPc.js?v=37"></script>
-  <script src="js/services/platformApk.js?v=37"></script>
-  <script src="js/services/notifications.js?v=37"></script>
-  <script src="js/scripts.js?v=37"></script>
+  <link rel="stylesheet" href="css/styles.css?v=38">
+  <script src="js/utils/helpers.js?v=38"></script>
+  <script src="js/services/calculator.js?v=38"></script>
+  <script src="js/services/database.js?v=38"></script>
+  <script src="js/services/storage.js?v=38"></script>
+  <script src="js/services/cloudSync.js?v=38"></script>
+  <script src="js/services/exporter.js?v=38"></script>
+  <script src="js/services/platformPc.js?v=38"></script>
+  <script src="js/services/platformApk.js?v=38"></script>
+  <script src="js/services/notifications.js?v=38"></script>
+  <script src="js/scripts.js?v=38"></script>
 </head>
 
 <body data-mobile-tab="agenda">
@@ -238,7 +238,7 @@
             <canvas id="graficoAnualHorizontal"></canvas>
           </div>
           <div id="footerTotalAnualHorizontal" class="chart-total-footer">
-            Total Anual (Barras Horizontales): <strong>0 turnos (100%)</strong>
+            Total Anual: <strong>0 turnos (100%)</strong>
           </div>
         </div>
       </div>
@@ -246,7 +246,7 @@
       <!-- IMAGEN 2: Tabla de Resumen por Policía conectada directamente a lo que filtra el Gráfico Anual / Comparativo -->
       <div class="card">
         <div class="chart-card-header">
-          <h3 id="tituloResumenPoliciaAnual">Resumen por Policía (Filtro Anual / Gráfico 2)</h3>
+          <h3 id="tituloResumenPoliciaAnual">Resumen por Policía (Filtro Anual / Gráfico 3)</h3>
           <span id="badgeResumenPoliciaPeriodo" class="badge badge-b">Año Vigente</span>
         </div>
         <div class="table-container">
@@ -388,6 +388,31 @@
         <button type="button" class="btn-danger" id="btnConfirmarEliminarServicioDefinitivo"
           onclick="ejecutarEliminacionServicioConfirmada()">🗑️ Sí, Eliminar</button>
       </div>
+    </div>
+  </div>
+
+  <!-- CARTEL INFORMATIVO DE PRIMERA INSTALACIÓN / PRIMER INICIO (POR ÚNICA VEZ) -->
+  <div id="modalBienvenidaPrimerInicio" class="modal-overlay" role="dialog" aria-modal="true"
+    aria-labelledby="tituloBienvenidaPrimerInicio">
+    <div class="modal onboarding-modal-card">
+      <img src="img/icons/p1_icon_3.png" alt="Logo Alfas" class="about-modal-logo" data-cover-app-icon>
+      <h3 id="tituloBienvenidaPrimerInicio" class="about-modal-title">👋 ¡Bienvenido a Alfas!</h3>
+      <p class="onboarding-intro">Para comenzar a utilizar la aplicación por primera vez, complete la configuración
+        inicial en <b>Configuraciones</b>:</p>
+      <div class="onboarding-steps-box">
+        <div class="onboarding-step-row">
+          <span class="onboarding-badge-req">OBLIGATORIO</span>
+          <span><b>1. Crear Usuario Titular:</b> Registre su apellido, nombre y jerarquía para personalizar el
+            calendario, turnos propios, costos y alarmas.</span>
+        </div>
+        <div class="onboarding-step-row">
+          <span class="onboarding-badge-opt">OPCIONAL</span>
+          <span><b>2. Vincular Correo Gmail:</b> Vincule su cuenta de Gmail para crear y respaldar automáticamente su
+            planilla personal en Google Sheets (Drive).</span>
+        </div>
+      </div>
+      <button type="button" id="btnIrConfigPrimerInicio" class="btn-primary btn-full-sm"
+        onclick="irAConfiguracionPrimerInicio()">⚙️ Ir a Configuraciones</button>
     </div>
   </div>
 

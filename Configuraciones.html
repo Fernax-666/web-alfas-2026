@@ -14,18 +14,18 @@
   <link rel="apple-touch-icon" href="img/icons/p1_icon_3.png">
   <!-- SheetJS (XLSX) para generar el archivo físico de 4 solapas (servicios, POLICIA, EMPRESAS, TARIFAS) compatible con Google Sheets / Drive -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="css/styles.css?v=37">
-  <script src="js/utils/buildInfo.js?v=37"></script>
-  <script src="js/utils/helpers.js?v=37"></script>
-  <script src="js/services/calculator.js?v=37"></script>
-  <script src="js/services/database.js?v=37"></script>
-  <script src="js/services/storage.js?v=37"></script>
-  <script src="js/services/cloudSync.js?v=37"></script>
-  <script src="js/services/exporter.js?v=37"></script>
-  <script src="js/services/platformPc.js?v=37"></script>
-  <script src="js/services/platformApk.js?v=37"></script>
-  <script src="js/services/notifications.js?v=37"></script>
-  <script src="js/configuraciones.js?v=37"></script>
+  <link rel="stylesheet" href="css/styles.css?v=38">
+  <script src="js/utils/buildInfo.js?v=38"></script>
+  <script src="js/utils/helpers.js?v=38"></script>
+  <script src="js/services/calculator.js?v=38"></script>
+  <script src="js/services/database.js?v=38"></script>
+  <script src="js/services/storage.js?v=38"></script>
+  <script src="js/services/cloudSync.js?v=38"></script>
+  <script src="js/services/exporter.js?v=38"></script>
+  <script src="js/services/platformPc.js?v=38"></script>
+  <script src="js/services/platformApk.js?v=38"></script>
+  <script src="js/services/notifications.js?v=38"></script>
+  <script src="js/configuraciones.js?v=38"></script>
 </head>
 
 <body>
@@ -52,11 +52,178 @@
     </header>
 
     <!-- =====================================================================
-         SECCIÓN 1: TEMA VISUAL Y PORTADA DE INICIO (TODAS LAS SECCIONES INICIAN CONTRAÍDAS)
+         SECCIÓN 1: BASE DE DATOS LOCAL, NUBE GMAIL Y NOTIFICACIONES (ACORDEÓN EXPANDIBLE)
          ===================================================================== -->
     <div class="card accordion-card" data-acc-section="1">
       <button type="button" class="accordion-trigger-btn" onclick="toggleSeccionConfig(1)" aria-expanded="false">
-        <span class="accordion-title-text"><span class="title-accent">1. Tema Visual</span> y Portada de Inicio</span>
+        <span class="accordion-title-text"><span class="title-accent">1. Base de Datos Local</span>, Nube Gmail y
+          Notificaciones</span>
+        <span class="accordion-chevron">▶</span>
+      </button>
+      <div class="accordion-content-body">
+        <p class="text-muted-sm">Cree su Usuario Titular (obligatorio) y vincule opcionalmente su correo de Gmail para
+          crear y guardar automáticamente el archivo de Google Sheets en su cuenta, y active las alertas de servicios.</p>
+
+        <div class="system-status-bar mb-12">
+          <span id="dbEngineBadge" class="badge badge-b">SQLite/IndexedDB Local Activo</span>
+          <span id="dbOutboxBadge" class="badge badge-a">Sincronizado con Sheets</span>
+          <span id="notifStatusBadge" class="badge badge-e">🔔 Permiso Notificaciones: Verificando</span>
+        </div>
+
+        <div class="gmail-sync-box mb-14">
+          <h4>📧 Usuario Titular y Vinculación con Correo Gmail (Google Sheets en la Nube)</h4>
+          <p class="text-muted-sm">Registre su Usuario Titular (obligatorio) y, si desea respaldo en la nube, vincule su
+            cuenta Gmail para crear su planilla personal de Google Sheets.</p>
+
+          <div id="gmailCuentaActivaBanner" class="banner-edit mb-10">
+            ☁️ Cuenta Gmail Activa (Perfil Local): <strong id="lblGmailVinculado"></strong> — Identificador: <b
+              id="lblSheetVinculada"></b><br>
+            👮 Policía Predefinido (Calendario y Alertas 24hs): <strong id="lblPoliciaTitularVinculado"></strong><br>
+            🔐 Estado de Almacenamiento Real: <strong id="lblPermisosEscrituraBorradoSheet">Verificando ubicación (Local
+              vs Google Drive)...</strong>
+          </div>
+
+          <div id="gmailSheetVerifyBox" class="banner-edit gmail-verify-box mb-10">
+            <span id="lblEstadoEstructuraSheet">🟢 Rastreo de Archivo: pulse <b>Vincular Gmail, Rastrear y Verificar +
+                Chequear Servidor</b> para verificar dónde se guarda en la nube y en local.</span>
+          </div>
+
+          <!-- PANEL DE RASTREO EN VIVO: MUESTRA DÓNDE SE GUARDAN LOS DATOS (LOCAL vs GOOGLE SHEETS REMOTO) Y LOS ÚLTIMOS REGISTROS EN LA NUBE -->
+          <div id="panelRastreoRealGoogleSheets" class="gmail-sync-box gmail-trace-panel mb-10 display-none">
+            <h4 class="gmail-trace-title">🔎 Resultado del Rastreo Real (Base Local vs Google
+              Drive / Google Sheets)</h4>
+            <div id="cuerpoRastreoRealGoogleSheets" class="gmail-trace-body"></div>
+          </div>
+
+          <div class="grid-2col">
+            <div class="form-group mb-8">
+              <label for="inputGmailCuenta">Correo Electrónico de Gmail (Opcional)</label>
+              <input type="email" id="inputGmailCuenta" placeholder="ejemplo@gmail.com" inputmode="email">
+            </div>
+            <div class="form-group mb-8">
+              <label for="selPoliciaTitular">Policía Predefinido / Usuario Titular (Obligatorio)</label>
+              <select id="selPoliciaTitular"
+                title="Seleccionar o crear efectivo titular para mostrar como predefinido en el calendario y alertas"
+                onchange="onCambioSelectorPoliciaTitular(this.value)"></select>
+            </div>
+          </div>
+
+          <!-- Formulario integrado para crear nuevo Policía Titular (Obligatorio) -->
+          <div id="boxCrearPoliciaTitularGmail" class="gmail-sync-box gmail-new-police-box mb-10">
+            <h4 class="gmail-new-police-title">👮 Crear / Registrar Usuario Titular Obligatorio
+              (Predefinido en Calendario y Alertas)</h4>
+            <div class="grid-2col">
+              <div class="form-group mb-6">
+                <label for="inputNuevoPoliciaTitularGmail">Apellido y Nombre del Policía</label>
+                <input type="text" id="inputNuevoPoliciaTitularGmail" placeholder="Ej: Olivera Fernando">
+              </div>
+              <div class="form-group mb-6">
+                <label for="selJerarquiaTitularGmail">Jerarquía</label>
+                <select id="selJerarquiaTitularGmail" title="Seleccionar jerarquía del policía titular">
+                  <option value="Sgto. Ayte.">Sgto. Ayte.</option>
+                  <option value="Of. Ayte.">Of. Ayte.</option>
+                  <option value="Of. Sub. Insp.">Of. Sub. Insp.</option>
+                  <option value="Of. Insp.">Of. Insp.</option>
+                  <option value="Of. Ppal">Of. Ppal</option>
+                  <option value="Subof. My">Subof. My</option>
+                  <option value="Subof. Ppal">Subof. Ppal</option>
+                  <option value="Sgto 1°">Sgto 1°</option>
+                  <option value="Sgto.">Sgto.</option>
+                  <option value="Cabo 1°">Cabo 1°</option>
+                  <option value="Cabo">Cabo</option>
+                  <option value="Agente">Agente</option>
+                </select>
+              </div>
+            </div>
+            <button type="button" id="btnGuardarTitularLocal" class="btn-secondary btn-full-xs"
+              onclick="guardarSoloUsuarioTitularLocal()">👮 Guardar Usuario Titular (Sin Vincular Gmail)</button>
+          </div>
+
+          <div class="flex-gap-10">
+            <button type="button" class="btn-primary flex-1" id="btnUnificadoGmailCloud"
+              onclick="vincularRastrearYChequearServidorUnificado()">🔗 Vincular Gmail, Rastrear y Verificar + Chequear
+              Servidor</button>
+          </div>
+          <div class="flex-gap-10">
+            <button type="button" class="btn-outline flex-1" id="btnAbrirGoogleDriveSheet"
+              onclick="abrirArchivoEnGoogleDrive(true)">📂 Abrir Planilla en Google Drive</button>
+            <button type="button" id="btnDesvincularGmail" class="btn-outline display-none"
+              onclick="desvincularCuentaGmail()">Desvincular</button>
+          </div>
+
+          <!-- Panel Práctico: Pegar link directo de tu archivo Google Sheets y Código de Apps Script por si deseas actualizar tu backend -->
+          <div class="gmail-sync-box gmail-card-surface mt-10">
+            <label for="inputDirectGoogleSheetUrl" class="text-primary-sm">🔗 Link Directo a tu
+              Planilla de Google Sheets (Opcional — si pegas aquí el enlace
+              `https://docs.google.com/spreadsheets/d/...`, el botón "Abrir" abrirá tu hoja directamente):</label>
+            <div class="flex-gap-10 mt-4">
+              <input type="url" id="inputDirectGoogleSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/..."
+                class="gmail-direct-url-input">
+              <button type="button" class="btn-outline btn-nowrap"
+                onclick="guardarUrlDirectaGoogleSheet()">💾 Guardar Link</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="config-actions-grid mb-14">
+          <button type="button" id="btnSubirBaseLocalANubeSheets" class="btn-primary btn-indigo"
+            onclick="subirBaseLocalCompletaAGoogleSheets()">☁️ Subir Base Local a Google Sheets (4 Solapas)</button>
+          <button type="button" class="btn-primary btn-green" onclick="sincronizarDesdeSheets()">🔄 Leer Solapa
+            Servicios (Sheets)</button>
+          <button type="button" class="btn-outline btn-outline-green" onclick="descargarRespaldoJSON()">📤 Exportar
+            alfas.json</button>
+          <button type="button" class="btn-outline btn-outline-green" onclick="abrirSelectorImportarJSON()">📥 Importar
+            alfas.json</button>
+          <button type="button" class="btn-outline" onclick="toggleBoxRespaldoDirecto()">📋 Ver / Pegar JSON
+            Directo</button>
+          <input type="file" id="importarJson" title="Importar archivo alfas.json" class="display-none"
+            accept=".json,application/json,text/plain,*/*" onchange="cargarAlfasJSONConfig(event)">
+        </div>
+
+        <div id="progresoSubidaNubeSheets" class="banner-edit gmail-verify-box mb-14 display-none"></div>
+
+        <div id="boxRespaldoJsonDirecto" class="gmail-sync-box mb-14 display-none">
+          <h4>📦 Respaldo / Restauración Directa de `alfas.json` (Android APK y Windows PC)</h4>
+          <p class="text-muted-sm">Si su gestor de archivos móvil bloquea extensiones `.json`, puede copiar el texto
+            exportado aquí o pegar su respaldo y tocar <b>Restaurar desde Texto JSON</b>.</p>
+          <textarea id="textareaRespaldoJsonDirecto" rows="5" placeholder='Pegue aquí el contenido de alfas.json...'
+            class="json-backup-textarea"></textarea>
+          <div class="flex-gap-10">
+            <button type="button" class="btn-primary flex-1" onclick="restaurarDesdeTextoJSONDirecto()">📥 Restaurar
+              desde Texto JSON</button>
+            <button type="button" class="btn-outline"
+              onclick="document.getElementById('boxRespaldoJsonDirecto').classList.add('display-none')">Cerrar</button>
+          </div>
+        </div>
+
+        <div class="gmail-sync-box">
+          <h4>🔔 Notificaciones Automáticas y Alarmas de Ingreso/Cierre de Servicio</h4>
+          <p class="text-muted-sm">
+            • <b>Alarma 1 Minuto Antes de Ingresar al Svc Adicional:</b> Con mensaje y sonido: <i>"recuerda de agendarte
+              por la aplicacion de adicionales (foto)"</i>.<br>
+            • <b>Alarma 1 Minuto Antes de Terminar el Svc Adicional:</b> Con mensaje y sonido: <i>"recuerda de cerrar la
+              aplicación de adicionales (foto)"</i>.<br>
+            • <b>Horarios Contemplados:</b> <code>07:00 a 15:00</code>, <code>15:00 a 23:00</code>,
+            <code>23:00 a 07:00</code>, <code>06:00 a 14:00</code>, <code>14:00 a 22:00</code> y
+            <code>22:00 a 06:00</code> (dividido en 2 tramos: <code>22:00 a 23:59</code> y
+            <code>00:00 a 06:00</code>).<br>
+            • <b>Alerta 24h Antes y Lectura de Base de Datos:</b> 3 lecturas diarias (08:00, 14:00, 20:00 hs) y 2
+            alertas el día previo (09:00 y 20:00 hs).
+          </p>
+          <div class="flex-gap-10">
+            <button type="button" class="btn-secondary flex-1" onclick="activarYProbarNotificaciones()">🔔 Activar
+              Permisos y Programar Alarmas de Servicios</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         SECCIÓN 2: TEMA VISUAL Y PORTADA DE INICIO (ACORDEÓN EXPANDIBLE)
+         ===================================================================== -->
+    <div class="card accordion-card" data-acc-section="2">
+      <button type="button" class="accordion-trigger-btn" onclick="toggleSeccionConfig(2)" aria-expanded="false">
+        <span class="accordion-title-text"><span class="title-accent">2. Tema Visual</span> y Portada de Inicio</span>
         <span class="accordion-chevron">▶</span>
       </button>
       <div class="accordion-content-body">
@@ -150,11 +317,11 @@
     </div>
 
     <!-- =====================================================================
-         SECCIÓN 2: ACTUALIZACIÓN DE MONTOS POR CATEGORÍA (ACORDEÓN EXPANDIBLE)
+         SECCIÓN 3: ACTUALIZACIÓN DE MONTOS POR CATEGORÍA (ACORDEÓN EXPANDIBLE)
          ===================================================================== -->
-    <div class="card accordion-card" data-acc-section="2">
-      <button type="button" class="accordion-trigger-btn" onclick="toggleSeccionConfig(2)" aria-expanded="false">
-        <span class="accordion-title-text"><span class="title-accent">2. Actualización de Montos</span> por
+    <div class="card accordion-card" data-acc-section="3">
+      <button type="button" class="accordion-trigger-btn" onclick="toggleSeccionConfig(3)" aria-expanded="false">
+        <span class="accordion-title-text"><span class="title-accent">3. Actualización de Montos</span> por
           Categoría</span>
         <span class="accordion-chevron">▶</span>
       </button>
@@ -166,171 +333,6 @@
         </div>
         <button type="button" class="btn-primary btn-full" onclick="guardarConfiguracionTarifas()">💾 Actualizar Montos
           y Recalcular</button>
-      </div>
-    </div>
-
-    <!-- =====================================================================
-         SECCIÓN 3: BASE DE DATOS LOCAL, NUBE GMAIL Y ALERTAS (ACORDEÓN EXPANDIBLE)
-         ===================================================================== -->
-    <div class="card accordion-card" data-acc-section="3">
-      <button type="button" class="accordion-trigger-btn" onclick="toggleSeccionConfig(3)" aria-expanded="false">
-        <span class="accordion-title-text"><span class="title-accent">3. Base de Datos Local</span>, Nube Gmail y
-          Notificaciones</span>
-        <span class="accordion-chevron">▶</span>
-      </button>
-      <div class="accordion-content-body">
-        <p class="text-muted-sm">Vincule su correo de Gmail para crear y guardar automáticamente el archivo de Google
-          Sheets en su cuenta, y active las alertas de servicios.</p>
-
-        <div class="system-status-bar mb-12">
-          <span id="dbEngineBadge" class="badge badge-b">SQLite/IndexedDB Local Activo</span>
-          <span id="dbOutboxBadge" class="badge badge-a">Sincronizado con Sheets</span>
-          <span id="notifStatusBadge" class="badge badge-e">🔔 Permiso Notificaciones: Verificando</span>
-        </div>
-
-        <div class="gmail-sync-box mb-14">
-          <h4>📧 Vincular con Correo Gmail (Crear Google Sheets en la Nube)</h4>
-          <p class="text-muted-sm">Al vincular su cuenta Gmail, la aplicación crea el archivo de Google Sheets asociado
-            a su correo activo para guardar todos sus registros en la nube.</p>
-
-          <div id="gmailCuentaActivaBanner" class="banner-edit mb-10">
-            ☁️ Cuenta Gmail Activa (Perfil Local): <strong id="lblGmailVinculado"></strong> — Identificador: <b
-              id="lblSheetVinculada"></b><br>
-            👮 Policía Predefinido (Calendario y Alertas 24hs): <strong id="lblPoliciaTitularVinculado"></strong><br>
-            🔐 Estado de Almacenamiento Real: <strong id="lblPermisosEscrituraBorradoSheet">Verificando ubicación (Local
-              vs Google Drive)...</strong>
-          </div>
-
-          <div id="gmailSheetVerifyBox" class="banner-edit gmail-verify-box mb-10">
-            <span id="lblEstadoEstructuraSheet">🟢 Rastreo de Archivo: pulse <b>Vincular Gmail, Rastrear y Verificar +
-                Chequear Servidor</b> para verificar dónde se guarda en la nube y en local.</span>
-          </div>
-
-          <!-- PANEL DE RASTREO EN VIVO: MUESTRA DÓNDE SE GUARDAN LOS DATOS (LOCAL vs GOOGLE SHEETS REMOTO) Y LOS ÚLTIMOS REGISTROS EN LA NUBE -->
-          <div id="panelRastreoRealGoogleSheets" class="gmail-sync-box gmail-trace-panel mb-10 display-none">
-            <h4 class="gmail-trace-title">🔎 Resultado del Rastreo Real (Base Local vs Google
-              Drive / Google Sheets)</h4>
-            <div id="cuerpoRastreoRealGoogleSheets" class="gmail-trace-body"></div>
-          </div>
-
-          <div class="grid-2col">
-            <div class="form-group mb-8">
-              <label for="inputGmailCuenta">Correo Electrónico de Gmail</label>
-              <input type="email" id="inputGmailCuenta" placeholder="ejemplo@gmail.com" inputmode="email">
-            </div>
-            <div class="form-group mb-8">
-              <label for="selPoliciaTitular">Policía Predefinido (Calendario y Alertas Personalizadas)</label>
-              <select id="selPoliciaTitular"
-                title="Seleccionar o crear efectivo titular para mostrar como predefinido en el calendario y alertas"
-                onchange="onCambioSelectorPoliciaTitular(this.value)"></select>
-            </div>
-          </div>
-
-          <!-- Formulario integrado para crear nuevo Policía Titular al vincular el correo Gmail -->
-          <div id="boxCrearPoliciaTitularGmail" class="gmail-sync-box gmail-new-police-box mb-10">
-            <h4 class="gmail-new-police-title">👮 Crear / Registrar Policía Titular
-              de este Correo (Predefinido en Calendario y Alertas)</h4>
-            <div class="grid-2col">
-              <div class="form-group mb-6">
-                <label for="inputNuevoPoliciaTitularGmail">Apellido y Nombre del Policía</label>
-                <input type="text" id="inputNuevoPoliciaTitularGmail" placeholder="Ej: Olivera Fernando">
-              </div>
-              <div class="form-group mb-6">
-                <label for="selJerarquiaTitularGmail">Jerarquía</label>
-                <select id="selJerarquiaTitularGmail" title="Seleccionar jerarquía del policía titular">
-                  <option value="Sgto. Ayte.">Sgto. Ayte.</option>
-                  <option value="Of. Ayte.">Of. Ayte.</option>
-                  <option value="Of. Sub. Insp.">Of. Sub. Insp.</option>
-                  <option value="Of. Insp.">Of. Insp.</option>
-                  <option value="Of. Ppal">Of. Ppal</option>
-                  <option value="Subof. My">Subof. My</option>
-                  <option value="Subof. Ppal">Subof. Ppal</option>
-                  <option value="Sgto 1°">Sgto 1°</option>
-                  <option value="Sgto.">Sgto.</option>
-                  <option value="Cabo 1°">Cabo 1°</option>
-                  <option value="Cabo">Cabo</option>
-                  <option value="Agente">Agente</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <div class="flex-gap-10">
-            <button type="button" class="btn-primary flex-1" id="btnUnificadoGmailCloud"
-              onclick="vincularRastrearYChequearServidorUnificado()">🔗 Vincular Gmail, Rastrear y Verificar + Chequear
-              Servidor</button>
-          </div>
-          <div class="flex-gap-10">
-            <button type="button" class="btn-outline flex-1" id="btnAbrirGoogleDriveSheet"
-              onclick="abrirArchivoEnGoogleDrive(true)">📂 Abrir Planilla en Google Drive</button>
-            <button type="button" id="btnDesvincularGmail" class="btn-outline display-none"
-              onclick="desvincularCuentaGmail()">Desvincular</button>
-          </div>
-
-          <!-- Panel Práctico: Pegar link directo de tu archivo Google Sheets y Código de Apps Script por si deseas actualizar tu backend -->
-          <div class="gmail-sync-box gmail-card-surface mt-10">
-            <label for="inputDirectGoogleSheetUrl" class="text-primary-sm">🔗 Link Directo a tu
-              Planilla de Google Sheets (Opcional — si pegas aquí el enlace
-              `https://docs.google.com/spreadsheets/d/...`, el botón "Abrir" abrirá tu hoja directamente):</label>
-            <div class="flex-gap-10 mt-4">
-              <input type="url" id="inputDirectGoogleSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/..."
-                class="gmail-direct-url-input">
-              <button type="button" class="btn-outline btn-nowrap"
-                onclick="guardarUrlDirectaGoogleSheet()">💾 Guardar Link</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="config-actions-grid mb-14">
-          <button type="button" id="btnSubirBaseLocalANubeSheets" class="btn-primary btn-indigo"
-            onclick="subirBaseLocalCompletaAGoogleSheets()">☁️ Subir Base Local a Google Sheets (4 Solapas)</button>
-          <button type="button" class="btn-primary btn-green" onclick="sincronizarDesdeSheets()">🔄 Leer Solapa
-            Servicios (Sheets)</button>
-          <button type="button" class="btn-outline btn-outline-green" onclick="descargarRespaldoJSON()">📤 Exportar
-            alfas.json</button>
-          <button type="button" class="btn-outline btn-outline-green" onclick="abrirSelectorImportarJSON()">📥 Importar
-            alfas.json</button>
-          <button type="button" class="btn-outline" onclick="toggleBoxRespaldoDirecto()">📋 Ver / Pegar JSON
-            Directo</button>
-          <input type="file" id="importarJson" title="Importar archivo alfas.json" class="display-none"
-            accept=".json,application/json,text/plain,*/*" onchange="cargarAlfasJSONConfig(event)">
-        </div>
-
-        <div id="progresoSubidaNubeSheets" class="banner-edit gmail-verify-box mb-14 display-none"></div>
-
-        <div id="boxRespaldoJsonDirecto" class="gmail-sync-box mb-14 display-none">
-          <h4>📦 Respaldo / Restauración Directa de `alfas.json` (Android APK y Windows PC)</h4>
-          <p class="text-muted-sm">Si su gestor de archivos móvil bloquea extensiones `.json`, puede copiar el texto
-            exportado aquí o pegar su respaldo y tocar <b>Restaurar desde Texto JSON</b>.</p>
-          <textarea id="textareaRespaldoJsonDirecto" rows="5" placeholder='Pegue aquí el contenido de alfas.json...'
-            class="json-backup-textarea"></textarea>
-          <div class="flex-gap-10">
-            <button type="button" class="btn-primary flex-1" onclick="restaurarDesdeTextoJSONDirecto()">📥 Restaurar
-              desde Texto JSON</button>
-            <button type="button" class="btn-outline"
-              onclick="document.getElementById('boxRespaldoJsonDirecto').classList.add('display-none')">Cerrar</button>
-          </div>
-        </div>
-
-        <div class="gmail-sync-box">
-          <h4>🔔 Notificaciones Automáticas y Alarmas de Ingreso/Cierre de Servicio</h4>
-          <p class="text-muted-sm">
-            • <b>Alarma 1 Minuto Antes de Ingresar al Svc Adicional:</b> Con mensaje y sonido: <i>"recuerda de agendarte
-              por la aplicacion de adicionales (foto)"</i>.<br>
-            • <b>Alarma 1 Minuto Antes de Terminar el Svc Adicional:</b> Con mensaje y sonido: <i>"recuerda de cerrar la
-              aplicación de adicionales (foto)"</i>.<br>
-            • <b>Horarios Contemplados:</b> <code>07:00 a 15:00</code>, <code>15:00 a 23:00</code>,
-            <code>23:00 a 07:00</code>, <code>06:00 a 14:00</code>, <code>14:00 a 22:00</code> y
-            <code>22:00 a 06:00</code> (dividido en 2 tramos: <code>22:00 a 23:59</code> y
-            <code>00:00 a 06:00</code>).<br>
-            • <b>Alerta 24h Antes y Lectura de Base de Datos:</b> 3 lecturas diarias (08:00, 14:00, 20:00 hs) y 2
-            alertas el día previo (09:00 y 20:00 hs).
-          </p>
-          <div class="flex-gap-10">
-            <button type="button" class="btn-secondary flex-1" onclick="activarYProbarNotificaciones()">🔔 Activar
-              Permisos y Programar Alarmas de Servicios</button>
-          </div>
-        </div>
       </div>
     </div>
 

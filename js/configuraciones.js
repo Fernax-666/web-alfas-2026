@@ -29,6 +29,8 @@
     const escapeHTML = Utils.escapeHTML;
     const sanitizeColor = Utils.sanitizeColor;
     const CATEGORIAS = Storage.CATEGORIAS;
+    const FIRST_RUN_ONBOARDING_KEY = 'alfa_first_run_onboarding_done';
+    const LOCAL_TITULAR_KEY = 'alfa_usuario_titular_local';
 
     const initialState = Storage.initStorage(Utils);
     let config = initialState.config;
@@ -336,12 +338,57 @@
                 }
             }
         } else {
-            if (selTitular) selTitular.value = "__CREAR_NUEVO__";
-            if (boxCrearTitular) boxCrearTitular.style.display = "block";
+            const localTitular = (typeof localStorage !== 'undefined') ? String(localStorage.getItem(LOCAL_TITULAR_KEY) || "").trim() : "";
+            if (selTitular && localTitular && policias.some(p => p.nombre === localTitular)) {
+                selTitular.value = localTitular;
+                if (boxCrearTitular) boxCrearTitular.style.display = "none";
+            } else {
+                if (selTitular) selTitular.value = "__CREAR_NUEVO__";
+                if (boxCrearTitular) boxCrearTitular.style.display = "block";
+            }
             if (banner) banner.style.display = "none";
             if (verifyBox) verifyBox.style.display = "none";
             if (btnDesvincular) btnDesvincular.classList.add("display-none");
         }
+    }
+
+    /**
+     * Guarda únicamente el Usuario Titular (obligatorio en el primer uso) en la Base de Datos Local
+     * sin requerir vincular todavía un correo de Gmail.
+     */
+    function guardarSoloUsuarioTitularLocal() {
+        const selTitular = document.getElementById("selPoliciaTitular");
+        const inputNuevoPol = document.getElementById("inputNuevoPoliciaTitularGmail");
+        const selJerTitular = document.getElementById("selJerarquiaTitularGmail");
+
+        const titularRes = ensureTitularPoliceOnGmailLink({
+            selectedPolicia: selTitular ? selTitular.value : "",
+            nuevoNombre: inputNuevoPol ? inputNuevoPol.value.trim() : "",
+            nuevaJerarquia: selJerTitular ? selJerTitular.value : "Sgto. Ayte."
+        });
+
+        if (!titularRes.ok || !titularRes.policiaTitular) {
+            if (inputNuevoPol) inputNuevoPol.focus();
+            mostrarNotificacion(titularRes.message || "Ingrese el apellido y nombre del Usuario Titular", "var(--warning)");
+            return { ok: false };
+        }
+
+        if (typeof localStorage !== 'undefined') {
+            try {
+                localStorage.setItem(LOCAL_TITULAR_KEY, titularRes.policiaTitular);
+                localStorage.setItem(FIRST_RUN_ONBOARDING_KEY, 'true');
+            } catch (_) {}
+        }
+
+        if (inputNuevoPol) inputNuevoPol.value = "";
+        inicializarListasEntidades();
+        cargarEstadoCuentaGmailUI();
+        actualizarEstadoBaseDatosUI();
+        mostrarNotificacion(
+            `✅ Usuario Titular guardado: ${titularRes.policiaTitular}. Ya puede usar Alfas o vincular su correo Gmail cuando lo desee.`,
+            "var(--secondary)"
+        );
+        return titularRes;
     }
 
     function onCambioSelectorPoliciaTitular(val) {
@@ -808,6 +855,12 @@
         }
 
         const policiaTitular = titularRes.policiaTitular;
+        if (typeof localStorage !== 'undefined') {
+            try {
+                localStorage.setItem(LOCAL_TITULAR_KEY, policiaTitular);
+                localStorage.setItem(FIRST_RUN_ONBOARDING_KEY, 'true');
+            } catch (_) {}
+        }
         if (titularRes.created) {
             if (inputNuevoPol) inputNuevoPol.value = "";
             inicializarListasEntidades();
@@ -972,7 +1025,8 @@
         const perm = await Notifications.requestNotificationPermissions();
         const evs = safeParse("eventos", []);
         const acc = CloudSync.getLinkedGmailAccount ? CloudSync.getLinkedGmailAccount() : null;
-        const policiaTitular = (acc && acc.policiaTitular) ? acc.policiaTitular : "";
+        const localTitular = (typeof localStorage !== 'undefined') ? String(localStorage.getItem(LOCAL_TITULAR_KEY) || "").trim() : "";
+        const policiaTitular = (acc && acc.policiaTitular) ? acc.policiaTitular : localTitular;
 
         const res = await Notifications.scheduleServiceReminders(evs, { policiaTitular });
         await Notifications.dispatchImmediateNotification({
@@ -1631,6 +1685,34 @@
         inicializarListasEntidades();
         cargarEstadoCuentaGmailUI();
         actualizarEstadoBaseDatosUI();
+
+        // Si se llega desde el cartel de primer inicio (onboarding=1) o con una sección solicitada (?section=1), expandirla automáticamente
+        if (typeof window !== 'undefined' && window.location) {
+            const params = new URLSearchParams(window.location.search || "");
+            const isOnboarding = params.get("onboarding") === "1";
+            const requestedSection = params.get("section");
+            if (isOnboarding || requestedSection) {
+                const secNum = Number(requestedSection || 1);
+                if (Number.isFinite(secNum) && secNum >= 1 && secNum <= 5) {
+                    toggleSeccionConfig(secNum);
+                }
+                if (isOnboarding) {
+                    if (typeof localStorage !== 'undefined') {
+                        try { localStorage.setItem(FIRST_RUN_ONBOARDING_KEY, 'true'); } catch (_) {}
+                    }
+                    setTimeout(() => {
+                        const inputNuevo = document.getElementById("inputNuevoPoliciaTitularGmail");
+                        if (inputNuevo) {
+                            inputNuevo.focus();
+                            if (typeof inputNuevo.scrollIntoView === 'function') {
+                                inputNuevo.scrollIntoView({ behavior: "smooth", block: "center" });
+                            }
+                        }
+                    }, 180);
+                    mostrarNotificacion("👤 Paso inicial: cree su Usuario Titular (obligatorio) y opcionalmente vincule su Gmail", "var(--primary)");
+                }
+            }
+        }
     }
 
     if (typeof window !== 'undefined') {
@@ -1641,6 +1723,7 @@
         window.previsualizarPortadaActiva = previsualizarPortadaActiva;
         window.cerrarPreviewPortada = cerrarPreviewPortada;
         window.guardarConfiguracionTarifas = guardarConfiguracionTarifas;
+        window.guardarSoloUsuarioTitularLocal = guardarSoloUsuarioTitularLocal;
         window.vincularRastrearYChequearServidorUnificado = vincularRastrearYChequearServidorUnificado;
         window.vincularCuentaGmailYCrearSheet = vincularCuentaGmailYCrearSheet;
         window.autenticarYOtorgarPermisosGoogleSheets = autenticarYOtorgarPermisosGoogleSheets;
@@ -1688,6 +1771,7 @@
         guardarUrlDirectaGoogleSheet,
         abrirArchivoEnGoogleDrive,
         ensureTitularPoliceOnGmailLink,
+        guardarSoloUsuarioTitularLocal,
         guardarConfiguracionTarifas,
         recalcularEventosGuardados,
         buildAlfasBackupPayload,

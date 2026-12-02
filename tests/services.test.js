@@ -314,6 +314,52 @@ async function runTestSuite() {
         "Acerca de Alfas muestra dinámicamente la versión de cambios por Git"
     );
 
+    // 11. Reordenamiento de Base de Datos Local/Gmail al #1 en Configuraciones y Cartel Único de Primer Inicio (APK)
+    const configJsCode = fs.readFileSync(path.resolve(__dirname, '../js/configuraciones.js'), 'utf8');
+    assertEqual(
+        configHtml.indexOf('<span class="title-accent">1. Base de Datos Local</span>') > -1 &&
+        configHtml.indexOf('<span class="title-accent">1. Base de Datos Local</span>') < configHtml.indexOf('<span class="title-accent">2. Tema Visual</span>') &&
+        configHtml.indexOf('<span class="title-accent">2. Tema Visual</span>') < configHtml.indexOf('<span class="title-accent">3. Actualización de Montos</span>'),
+        true,
+        "En Configuraciones.html la sección 'Base de Datos Local, Nube Gmail y Notificaciones' ocupa la posición 1"
+    );
+    assertEqual(
+        configHtml.includes('id="btnGuardarTitularLocal"') &&
+        configHtml.includes('onclick="guardarSoloUsuarioTitularLocal()"') &&
+        typeof Configuraciones.guardarSoloUsuarioTitularLocal === 'function',
+        true,
+        "Configuraciones permite guardar el Usuario Titular obligatorio localmente incluso sin vincular Gmail"
+    );
+    assertEqual(
+        indexHtml.includes('id="modalBienvenidaPrimerInicio"') &&
+        indexHtml.includes('onclick="irAConfiguracionPrimerInicio()"'),
+        true,
+        "index.html incluye el cartel informativo de primer inicio para crear Usuario Titular (obligatorio) y vincular Gmail"
+    );
+    const mockFreshStorage = { _d: {}, getItem(k) { return this._d[k] || null; }, setItem(k, v) { this._d[k] = String(v); } };
+    assertEqual(
+        Scripts.shouldShowFirstRunOnboarding(mockFreshStorage),
+        true,
+        "En el primer inicio tras instalar la APK (sin datos previos) debe mostrarse el cartel de bienvenida"
+    );
+    mockFreshStorage.setItem(Scripts.FIRST_RUN_ONBOARDING_KEY, 'true');
+    assertEqual(
+        Scripts.shouldShowFirstRunOnboarding(mockFreshStorage),
+        false,
+        "El cartel de primer inicio se muestra por única vez y no reaparece una vez aceptado"
+    );
+    assertEqual(
+        configJsCode.includes('params.get("onboarding") === "1"') &&
+        scriptsJs.includes("Configuraciones.html?onboarding=1&section=1"),
+        true,
+        "Al aceptar el cartel de primer inicio se redirige a Configuraciones y se expande automáticamente la sección 1"
+    );
+    assertEqual(
+        !/\sstyle\s*=/i.test(indexHtml) && !/\sstyle\s*=/i.test(configHtml) && !/\sstyle\s*=/i.test(precartonHtml),
+        true,
+        "Cero estilos inline (no-inline-styles) en index.html, Configuraciones.html y Precarton_Adcionales.html"
+    );
+
     console.log(`\n=== RESUMEN FINAL QA V16: ${passed} PASARON | ${failed} FALLARON ===`);
     return failed === 0;
 }
