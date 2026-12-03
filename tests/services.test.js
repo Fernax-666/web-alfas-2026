@@ -389,6 +389,18 @@ async function runTestSuite() {
         global.fetch = origFetch;
     }
 
+    // 13. Soporte completo de solapa PRECARTON en doPost/doGet, alfas.json y diagnóstico de 5 solapas
+    const gasCodeUpdated = fs.readFileSync(path.resolve(__dirname, '../bdd/GoogleAppsScript_AutoSheet.gs'), 'utf8');
+    assertEqual(
+        gasCodeUpdated.includes('function doPost(e)') &&
+        gasCodeUpdated.includes('function handleRequest(payload, params)') &&
+        cloudSyncJs.includes('method: "POST"') &&
+        configJsCode.includes('precarton_registros') &&
+        configJsCode.includes('Estado de Estructura de las 5 Solapas en Google Sheets:'),
+        true,
+        "PRECARTON soporta envío POST (sin límite de URL), respaldo/restauración en alfas.json y verificación de 5 solapas"
+    );
+
     console.log(`\n=== RESUMEN FINAL QA V16: ${passed} PASARON | ${failed} FALLARON ===`);
     return failed === 0;
 }

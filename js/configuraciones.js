@@ -536,12 +536,13 @@
                         </ul>
                     </li>
                     <li>
-                        <b>Estado de Estructura de las 4 Solapas en Google Sheets:</b>
+                        <b>Estado de Estructura de las 5 Solapas en Google Sheets:</b>
                         <ul class="gmail-trace-sublist">
                             <li><code>servicios</code>: ${escapeHTML(diag.tabsStatus.servicios)}</li>
                             <li><code>POLICIA</code>: ${escapeHTML(diag.tabsStatus.POLICIA)} - (${policias.length} efectivos)</li>
                             <li><code>EMPRESAS</code>: ${escapeHTML(diag.tabsStatus.EMPRESAS)} - (${Object.keys(empresas).length} empresas)</li>
                             <li><code>TARIFAS</code>: ${escapeHTML(diag.tabsStatus.TARIFAS)} - (${Object.keys(config).length} categorías)</li>
+                            <li><code>PRECARTON</code>: ${escapeHTML(diag.tabsStatus.PRECARTON || 'Base Local')}</li>
                         </ul>
                     </li>
                 </ol>
@@ -1248,6 +1249,7 @@
      */
     function buildAlfasBackupPayload() {
         const evs = safeParse("eventos", []);
+        const precartonRegistros = Storage.loadPrecartonRegistros ? Storage.loadPrecartonRegistros() : safeParse("precarton_registros", []);
         const planillas = {};
         if (typeof localStorage !== 'undefined' && typeof localStorage.length === 'number') {
             for (let i = 0; i < localStorage.length; i++) {
@@ -1260,7 +1262,7 @@
 
         const payload = {
             app: "Web Alfas 2026",
-            version: 21,
+            version: 22,
             exportedAt: new Date().toISOString(),
             splashCover: Utils.getSavedSplashCover ? Utils.getSavedSplashCover() : "portada_1",
             theme: Utils.getSavedTheme ? Utils.getSavedTheme() : "light",
@@ -1269,6 +1271,7 @@
             empresas,
             coloresPolicia,
             planillas,
+            precarton_registros: Array.isArray(precartonRegistros) ? precartonRegistros : [],
             eventos: Array.isArray(evs) ? evs : []
         };
 
@@ -1399,6 +1402,13 @@
                             localStorage.setItem(k, JSON.stringify(v));
                         }
                     });
+                }
+
+                const rawPrecarton = Array.isArray(parsed.precarton_registros)
+                    ? parsed.precarton_registros
+                    : (Array.isArray(parsed.precarton) ? parsed.precarton : null);
+                if (rawPrecarton && Storage.savePrecartonRegistros) {
+                    Storage.savePrecartonRegistros(rawPrecarton);
                 }
 
                 if (parsed.splashCover && Utils.AVAILABLE_SPLASH_COVERS && Utils.AVAILABLE_SPLASH_COVERS[parsed.splashCover]) {

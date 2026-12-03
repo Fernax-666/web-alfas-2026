@@ -71,6 +71,17 @@ function ensureTabs(ss) {
   });
 }
 
+function doPost(e) {
+  let payload = {};
+  if (e && e.postData && e.postData.contents) {
+    try {
+      payload = JSON.parse(e.postData.contents);
+    } catch (_) {}
+  }
+  const params = (e && e.parameter) ? e.parameter : {};
+  return handleRequest(payload, params);
+}
+
 function doGet(e) {
   const params = (e && e.parameter) ? e.parameter : {};
   let payload = params;
@@ -79,7 +90,12 @@ function doGet(e) {
       payload = JSON.parse(params.data);
     } catch (err) {}
   }
+  return handleRequest(payload, params);
+}
 
+function handleRequest(payload, params) {
+  payload = payload || {};
+  params = params || {};
   const action = payload.action || params.action || '';
   const ownerEmail = payload.ownerEmail || payload.email || params.ownerEmail || '';
 

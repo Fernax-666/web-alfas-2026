@@ -332,10 +332,13 @@
         const requestedFileName = cleanEmail ? `Web_Alfas_2026_${cleanEmail.split('@')[0]}` : "Base Local (Sin cuenta Gmail vinculada)";
 
         let localTurnosCount = 0;
+        let localPrecartonCount = 0;
         if (typeof localStorage !== 'undefined') {
             try {
                 const rawEvs = JSON.parse(localStorage.getItem("eventos") || "[]");
                 if (Array.isArray(rawEvs)) localTurnosCount = rawEvs.length;
+                const rawPrec = JSON.parse(localStorage.getItem("precarton_registros") || "[]");
+                if (Array.isArray(rawPrec)) localPrecartonCount = rawPrec.length;
             } catch (_) { }
         }
 
@@ -343,6 +346,7 @@
         let remoteTurnosCount = 0;
         let lastRemoteRecord = null;
         let newFileCreatedInDrive = false;
+        let precartonSupportedOnServer = false;
         let realCloudSheetName = cleanEmail ? requestedFileName : "Base Local (SQLite/IndexedDB)";
         let writeTestSuccess = false;
         let detectedSheetUrl = (acc && acc.sheetUrl && acc.sheetUrl.includes("docs.google.com/spreadsheets")) ? acc.sheetUrl : "";
@@ -355,10 +359,12 @@
                 ok: true,
                 localStorageActive: true,
                 localTurnosCount,
+                localPrecartonCount,
                 remoteSheetReachable: false,
                 remoteTurnosCount: 0,
                 lastRemoteRecord: null,
                 newFileCreatedInDrive: false,
+                precartonSupportedOnServer: false,
                 realCloudSheetName: "Base Local (Independiente)",
                 requestedFileName,
                 detectedSheetId: "",
@@ -369,7 +375,8 @@
                     servicios: `Base Local - (${localTurnosCount} turnos)`,
                     POLICIA: "Base Local",
                     EMPRESAS: "Base Local",
-                    TARIFAS: "Base Local"
+                    TARIFAS: "Base Local",
+                    PRECARTON: `Base Local - (${localPrecartonCount} turnos)`
                 },
                 diagnosticSummary: "💾 Aplicación operando 100% en Base Local desde cero (sin planilla en la nube vinculada)."
             };
@@ -392,6 +399,7 @@
                         detectedSheetUrl = probeJson.sheetUrl;
                         detectedSheetId = probeJson.sheetId || detectedSheetId;
                         realCloudSheetName = probeJson.sheetName || requestedFileName;
+                        precartonSupportedOnServer = Array.isArray(probeJson.tabsCreated) && probeJson.tabsCreated.includes("PRECARTON");
                         remoteSheetReachable = true;
                     } else {
                         connectionError = (probeJson && probeJson.error) ? String(probeJson.error) : "No se obtuvo URL de planilla";
@@ -448,26 +456,32 @@
             servicios: `ACTIVA - (${remoteTurnosCount} turnos en tu planilla personal)`,
             POLICIA: writeTestSuccess ? "SINCRONIZADA" : "Base Local",
             EMPRESAS: writeTestSuccess ? "SINCRONIZADA" : "Base Local",
-            TARIFAS: writeTestSuccess ? "SINCRONIZADA" : "Base Local"
+            TARIFAS: writeTestSuccess ? "SINCRONIZADA" : "Base Local",
+            PRECARTON: precartonSupportedOnServer
+                ? `ACTIVA - (${localPrecartonCount} turnos)`
+                : "Requiere actualizar Apps Script (Nueva versión)"
         } : {
             servicios: `Sin conexión (Base Local: ${localTurnosCount} turnos)`,
             POLICIA: "Sin conexión (Base Local)",
             EMPRESAS: "Sin conexión (Base Local)",
-            TARIFAS: "Sin conexión (Base Local)"
+            TARIFAS: "Sin conexión (Base Local)",
+            PRECARTON: `Sin conexión (Base Local: ${localPrecartonCount} turnos)`
         };
 
         const diagnosticSummary = newFileCreatedInDrive
-            ? `🟢 PLANILLA PERSONAL ACTIVA EN GOOGLE DRIVE: "${realCloudSheetName}" (${detectedSheetUrl}) con las 4 solapas listas.`
+            ? `🟢 PLANILLA PERSONAL ACTIVA EN GOOGLE DRIVE: "${realCloudSheetName}" (${detectedSheetUrl}) con las solapas listas.`
             : `⚠️ SIN CONEXIÓN CON GOOGLE SHEETS (${connectionError || 'Offline'}): tus datos (${localTurnosCount} turnos) permanecen seguros en Base Local.`;
 
         return {
             ok: true,
             localStorageActive: true,
             localTurnosCount,
+            localPrecartonCount,
             remoteSheetReachable,
             remoteTurnosCount,
             lastRemoteRecord,
             newFileCreatedInDrive,
+            precartonSupportedOnServer,
             realCloudSheetName,
             requestedFileName,
             detectedSheetId,
@@ -885,8 +899,19 @@
             if (typeof navigator !== 'undefined' && navigator.onLine === false) {
                 throw new Error("Dispositivo sin conexión (Offline)");
             }
-            const payload = encodeURIComponent(JSON.stringify({ action: "syncPrecarton", ownerEmail, precarton: cleanRows }));
-            await fetch(`${getEndpointUrl()}?data=${payload}`, { mode: "no-cors" });
+            const jsonBody = JSON.stringify({ action: "syncPrecarton", ownerEmail, precarton: cleanRows });
+            const encoded = encodeURIComponent(jsonBody);
+            // Si el payload supera el límite seguro de URL GET, enviar por POST (doPost en Apps Script sin preflight CORS)
+            if (encoded.length > 1800) {
+                await fetch(getEndpointUrl(), {
+                    method: "POST",
+                    mode: "no-cors",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    body: jsonBody
+                });
+            } else {
+                await fetch(`${getEndpointUrl()}?data=${encoded}`, { mode: "no-cors" });
+            }
             return true;
         } catch (err) {
             const db = getDatabaseRef();
@@ -1065,10 +1090,9 @@
             : true;
 
         // 4b. Subir solapa PRECARTON (compañeros no titulares del Precartón digital)
-        if (Array.isArray(precarton) && precarton.length > 0) {
-            notify({ phase: 'precarton', current: 4, total: 5, message: `☁️ Subiendo solapa PRECARTON (${precarton.length} turnos)...` });
-            await sincronizarPrecartonCloud(precarton);
-        }
+        const cleanPrecartonArr = Array.isArray(precarton) ? precarton : [];
+        notify({ phase: 'precarton', current: 4, total: 5, message: `☁️ Subiendo solapa PRECARTON (${cleanPrecartonArr.length} turnos)...` });
+        const uploadedPrecarton = await sincronizarPrecartonCloud(cleanPrecartonArr);
 
         // 5. Subir solapa servicios sin duplicar registros ya existentes en la nube
         const localEventos = Array.isArray(eventos) ? eventos : [];
@@ -1134,7 +1158,7 @@
             verifiedAt: new Date().toISOString()
         });
 
-        const msgResumen = `✅ Subida completa a "${sheetName}": TARIFAS, POLICIA (${Array.isArray(policias) ? policias.length : 0}), EMPRESAS (${empresas ? Object.keys(empresas).length : 0}) y servicios (${uploadedServicios} nuevos${skippedDuplicates > 0 ? `, ${skippedDuplicates} ya existentes` : ''}).`;
+        const msgResumen = `✅ Subida completa a "${sheetName}": TARIFAS, POLICIA (${Array.isArray(policias) ? policias.length : 0}), EMPRESAS (${empresas ? Object.keys(empresas).length : 0}), PRECARTON (${cleanPrecartonArr.length}) y servicios (${uploadedServicios} nuevos${skippedDuplicates > 0 ? `, ${skippedDuplicates} ya existentes` : ''}).`;
         notify({ phase: 'done', current: pendingServicios.length, total: pendingServicios.length, message: msgResumen });
 
         return {
@@ -1144,6 +1168,8 @@
             uploadedTarifas: Boolean(uploadedTarifas),
             uploadedPolicias: Boolean(uploadedPolicias),
             uploadedEmpresas: Boolean(uploadedEmpresas),
+            uploadedPrecarton: Boolean(uploadedPrecarton),
+            totalLocalPrecarton: cleanPrecartonArr.length,
             uploadedServicios,
             skippedDuplicates,
             totalLocalServicios: localEventos.length,
