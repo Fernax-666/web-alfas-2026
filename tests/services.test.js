@@ -220,8 +220,8 @@ async function runTestSuite() {
     const gasCode = fs.readFileSync(path.resolve(__dirname, '../bdd/GoogleAppsScript_AutoSheet.gs'), 'utf8');
     assertEqual(
         CloudSync.getEndpointUrl(),
-        "https://script.google.com/macros/s/AKfycbw2QbxTAlP_k_76-zpeDhdrSGvX0PbZpbNyOpvrS94xd1S_FMW-COmpXqh738Ty2Bpneg/exec",
-        "CloudSync apunta a la implementación ACTIVA (HTTP 200) de Google Apps Script con auto-creación en Google Drive"
+        "https://script.google.com/macros/s/AKfycbxYadTyDEpH9iMY17jzNXBrZVmtZ5lVbfi3N9rsWmBwFV662bXdIFd1wvxDwdUo3wah/exec",
+        "CloudSync apunta a la implementación ACTIVA (HTTP 200 — 3 dic 2026) con doGet/doPost y las 5 solapas (incl. PRECARTON)"
     );
     assertEqual(
         CloudSync.SHEET_STRUCTURE_SCHEMA.PRECARTON,

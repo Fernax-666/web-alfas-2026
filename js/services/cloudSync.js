@@ -14,11 +14,12 @@
     }
 }(typeof self !== 'undefined' ? self : this, function () {
 
-    // Endpoint verificado ACTIVO (HTTP 200) con soporte real de creación automática de Google Sheets en Drive (`createOrBindGmailSheet`)
-    const DEFAULT_GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbw2QbxTAlP_k_76-zpeDhdrSGvX0PbZpbNyOpvrS94xd1S_FMW-COmpXqh738Ty2Bpneg/exec";
+    // Endpoint verificado ACTIVO (HTTP 200 — 3 dic 2026) con doGet + doPost y las 5 solapas (servicios, POLICIA, EMPRESAS, TARIFAS, PRECARTON)
+    const DEFAULT_GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbxYadTyDEpH9iMY17jzNXBrZVmtZ5lVbfi3N9rsWmBwFV662bXdIFd1wvxDwdUo3wah/exec";
     const LEGACY_GOOGLE_SHEET_URLS = [
         "https://script.google.com/macros/s/AKfycbzIc0RqibgvDtP8gK_G_B9d37DGNXJ-1_bctDGsZwAXT9AE2cjmPEnynFI54UmBJ2xy_w/exec",
-        "https://script.google.com/macros/s/AKfycbzB38OfpQ_-Dx_SoL8GU7Q8p2vZ-oD1kNSXbPljfGUk9fDVll2K3uQXPq88-rVJdmTC/exec"
+        "https://script.google.com/macros/s/AKfycbzB38OfpQ_-Dx_SoL8GU7Q8p2vZ-oD1kNSXbPljfGUk9fDVll2K3uQXPq88-rVJdmTC/exec",
+        "https://script.google.com/macros/s/AKfycbw2QbxTAlP_k_76-zpeDhdrSGvX0PbZpbNyOpvrS94xd1S_FMW-COmpXqh738Ty2Bpneg/exec"
     ];
     const CUSTOM_ENDPOINT_KEY = "alfa_cloud_endpoint_url";
     const GMAIL_ACCOUNT_KEY = "alfa_linked_gmail_account";
