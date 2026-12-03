@@ -25,8 +25,8 @@
         B: 17475.92,
         BP: 19279.49,
         E: 12163.40,
-        HE: 5956.53,
-        HO: 8121.36
+        HE: 6703.58,
+        HO: 9385.01
     };
 
     // Arranque desde cero: sin policías ni empresas precargados
@@ -41,7 +41,7 @@
         if (typeof window !== 'undefined' && window.AlfaDatabase) return window.AlfaDatabase;
         try {
             if (typeof require === 'function') return require('./database.js');
-        } catch (_) {}
+        } catch (_) { }
         return null;
     }
 
@@ -124,7 +124,7 @@
             db.initDatabase().then(() => {
                 const evs = safeParse(storageObj, "eventos", []);
                 db.syncStateToLocalDB({ config, policias, empresas, coloresPolicia, eventos: evs });
-            }).catch(() => {});
+            }).catch(() => { });
         }
 
         return {

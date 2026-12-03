@@ -1056,6 +1056,38 @@ body.pdf-mode .event-past-month { opacity: 1 !important; }
     margin: 0;
 }
 
+.gmail-trace-list {
+    margin: 4px 0 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.gmail-trace-sublist {
+    margin: 4px 0 0;
+    padding-left: 18px;
+    list-style-type: circle;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.gmail-trace-status-ok {
+    color: #16a34a;
+    font-weight: 700;
+}
+
+.gmail-trace-status-warn {
+    color: #d97706;
+    font-weight: 700;
+}
+
+.gmail-trace-status-err {
+    color: #dc2626;
+    font-weight: 700;
+}
+
 /* Modal informativo de primera instalación / primer inicio (Onboarding único) */
 .onboarding-modal-card {
     max-width: 400px;

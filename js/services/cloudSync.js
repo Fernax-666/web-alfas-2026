@@ -346,7 +346,7 @@
                 detectedSheetUrl: "",
                 writeTestSuccess: false,
                 tabsStatus: {
-                    servicios: `Base Local (${localTurnosCount} turnos)`,
+                    servicios: `Base Local - (${localTurnosCount} turnos)`,
                     POLICIA: "Base Local",
                     EMPRESAS: "Base Local",
                     TARIFAS: "Base Local"
@@ -416,10 +416,10 @@
         }
 
         const tabsStatus = {
-            servicios: `ACTIVA en Google Sheets (${remoteTurnosCount} turnos en tu planilla personal)`,
-            POLICIA: writeTestSuccess ? "SINCRONIZADA en Google Sheets" : "Guardada en Base Local",
-            EMPRESAS: writeTestSuccess ? "SINCRONIZADA en Google Sheets" : "Guardada en Base Local",
-            TARIFAS: writeTestSuccess ? "SINCRONIZADA en Google Sheets" : "Guardada en Base Local"
+            servicios: `ACTIVA - (${remoteTurnosCount} turnos en tu planilla personal)`,
+            POLICIA: writeTestSuccess ? "SINCRONIZADA" : "Base Local",
+            EMPRESAS: writeTestSuccess ? "SINCRONIZADA" : "Base Local",
+            TARIFAS: writeTestSuccess ? "SINCRONIZADA" : "Base Local"
         };
 
         const diagnosticSummary = newFileCreatedInDrive

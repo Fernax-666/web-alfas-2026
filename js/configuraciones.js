@@ -517,44 +517,34 @@
         }
 
         if (panel && cuerpo) {
-            const turnoFormateadoUltimo = diag.lastRemoteRecord
-                ? (Utils.formatearTurno ? Utils.formatearTurno(diag.lastRemoteRecord.turno || '') : String(diag.lastRemoteRecord.turno || ''))
-                : '';
-            const ultimoTurnoTxt = diag.lastRemoteRecord
-                ? `${escapeHTML(String(diag.lastRemoteRecord.fecha || '').split('T')[0])} — ${escapeHTML(diag.lastRemoteRecord.empresa || '')} — ${escapeHTML(diag.lastRemoteRecord.policia || '')} (${escapeHTML(turnoFormateadoUltimo)})`
-                : "Sin registros";
             const ubicacionDriveTxt = diag.newFileCreatedInDrive
                 ? `(ubicado en tu Google Drive)`
-                : `(almacenamiento local independiente — vincula tu Gmail para crear tu planilla en Drive)`;
+                : `(almacenamiento local independiente)`;
 
             cuerpo.innerHTML = `
-                <div style="margin-bottom:6px;">
-                    <b>1. ¿Dónde está "${escapeHTML(diag.requestedFileName)}"?</b><br>
-                    ${diag.newFileCreatedInDrive
-                        ? `<span style="color:#16a34a; font-weight:700;">✅ Creado y verificado en tu Google Drive.</span>`
-                        : `<span style="color:#d97706; font-weight:700;">ℹ️ Perfil activo en Base Local</span> y respaldado en tu planilla maestra de Google Sheets.`
-                    }
-                </div>
-                <div style="margin-bottom:6px;">
-                    <b>2. ¿Dónde se están guardando los datos en la NUBE (Google Drive)?</b><br>
-                    • <b>Archivo Real en Google Drive:</b> <code>${escapeHTML(diag.realCloudSheetName)}</code> ${ubicacionDriveTxt}.<br>
-                    • <b>Conexión al Servidor Google Sheets:</b> ${diag.remoteSheetReachable ? '<span style="color:#16a34a; font-weight:700;">🟢 CONECTADO Y ACTIVO</span>' : '<span style="color:#dc2626;">🔴 Sin conexión</span>'}<br>
-                    • <b>Registros en Solapa <code>servicios</code> (Nube):</b> <b>${escapeHTML(diag.remoteTurnosCount)} turnos guardados en Google Sheets</b> (en Base Local: <b>${escapeHTML(diag.localTurnosCount)} turnos</b>).<br>
-                    • <b>Último turno leído desde Google Sheets:</b> <code>${ultimoTurnoTxt}</code>
-                </div>
-                <div style="margin-bottom:6px;">
-                    <b>3. Estado de Estructura de las 4 Solapas en Google Sheets:</b><br>
-                    • <code>servicios</code>: ${escapeHTML(diag.tabsStatus.servicios)}<br>
-                    • <code>POLICIA</code>: ${escapeHTML(diag.tabsStatus.POLICIA)} (${policias.length} efectivos)<br>
-                    • <code>EMPRESAS</code>: ${escapeHTML(diag.tabsStatus.EMPRESAS)} (${Object.keys(empresas).length} empresas)<br>
-                    • <code>TARIFAS</code>: ${escapeHTML(diag.tabsStatus.TARIFAS)} (${Object.keys(config).length} categorías)
-                </div>
-                <div style="padding:8px; background:rgba(37,99,235,0.08); border-radius:6px; font-size:0.75rem;">
-                    💡 <b>Estado de Sincronización:</b> ${diag.newFileCreatedInDrive
-                        ? `Tu planilla <b>${escapeHTML(diag.realCloudSheetName)}</b> ya está creada y sincronizada en Google Drive. Usa el botón <b>Abrir Planilla en Google Drive</b> para visualizarla.`
-                        : `Tus datos se respaldan en tiempo real en Base Local y en la planilla maestra de Google Sheets <b>${escapeHTML(diag.realCloudSheetName)}</b>.`
-                    }
-                </div>
+                <ol class="gmail-trace-list">
+                    <li>
+                        ${diag.newFileCreatedInDrive
+                            ? `<strong class="gmail-trace-status-ok">✅ Creado y verificado en tu Google Drive.</strong>`
+                            : `<strong class="gmail-trace-status-warn">ℹ️ Perfil activo en Base Local.</strong>`
+                        }
+                        <ul class="gmail-trace-sublist">
+                            <li><code>${escapeHTML(diag.realCloudSheetName)}</code> ${ubicacionDriveTxt}.</li>
+                            <li><b>Conexión al Servidor Google Sheets:</b> ${diag.remoteSheetReachable ? '<span class="gmail-trace-status-ok">🟢 CONECTADO Y ACTIVO</span>' : '<span class="gmail-trace-status-err">🔴 Sin conexión</span>'}</li>
+                            <li><b>Registros en Solapa <code>servicios</code> (Nube):</b></li>
+                            <li><b>${escapeHTML(diag.remoteTurnosCount)} turnos guardados en Google Sheets</b> (en Base Local: <b>${escapeHTML(diag.localTurnosCount)} turnos</b>).</li>
+                        </ul>
+                    </li>
+                    <li>
+                        <b>Estado de Estructura de las 4 Solapas en Google Sheets:</b>
+                        <ul class="gmail-trace-sublist">
+                            <li><code>servicios</code>: ${escapeHTML(diag.tabsStatus.servicios)}</li>
+                            <li><code>POLICIA</code>: ${escapeHTML(diag.tabsStatus.POLICIA)} - (${policias.length} efectivos)</li>
+                            <li><code>EMPRESAS</code>: ${escapeHTML(diag.tabsStatus.EMPRESAS)} - (${Object.keys(empresas).length} empresas)</li>
+                            <li><code>TARIFAS</code>: ${escapeHTML(diag.tabsStatus.TARIFAS)} - (${Object.keys(config).length} categorías)</li>
+                        </ul>
+                    </li>
+                </ol>
             `;
             panel.classList.remove("display-none");
         }

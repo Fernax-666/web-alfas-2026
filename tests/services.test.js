@@ -65,8 +65,8 @@ async function runTestSuite() {
     assertEqual(Storage.defaultEmpresas, {}, "Arranque desde cero: 0 empresas precargadas por defecto");
     assertEqual(
         Storage.defaultConfig,
-        { A: 15427.35, AP: 17475.92, B: 17475.92, BP: 19279.49, E: 12163.40, HE: 5956.53, HO: 8121.36 },
-        "Tarifas por defecto actualizadas a los montos vigentes (A: 15427.35, AP: 17475.92, B: 17475.92, BP: 19279.49, E: 12163.40, HE: 5956.53, HO: 8121.36)"
+        { A: 15427.35, AP: 17475.92, B: 17475.92, BP: 19279.49, E: 12163.40, HE: 6703.58, HO: 9385.01 },
+        "Tarifas por defecto actualizadas a los montos vigentes (A: 15427.35, AP: 17475.92, B: 17475.92, BP: 19279.49, E: 12163.40, HE: 6703.58, HO: 9385.01)"
     );
     assertEqual(Scripts.defaultEventos, [], "Arranque desde cero: 0 turnos precargados en el calendario");
     assertEqual(CloudSync.hasLinkedPersonalCloudAccount(), false, "Sin correo vinculado, la app inicia desvinculada de la nube");
@@ -358,6 +358,17 @@ async function runTestSuite() {
         !/\sstyle\s*=/i.test(indexHtml) && !/\sstyle\s*=/i.test(configHtml) && !/\sstyle\s*=/i.test(precartonHtml),
         true,
         "Cero estilos inline (no-inline-styles) en index.html, Configuraciones.html y Precarton_Adcionales.html"
+    );
+
+    assertEqual(
+        configHtml.includes('<h4 class="gmail-trace-title">🔎 Resultado del Rastreo:</h4>') &&
+        configJsCode.includes('class="gmail-trace-list"') &&
+        !configJsCode.includes('¿Dónde está') &&
+        !configJsCode.includes('¿Dónde se están guardando') &&
+        !configJsCode.includes('Último turno leído desde Google Sheets') &&
+        cloudSyncJs.includes('ACTIVA - (${remoteTurnosCount} turnos en tu planilla personal)'),
+        true,
+        "El panel de Resultado del Rastreo muestra un resumen directo de los procesos chequeados sin preguntas"
     );
 
     console.log(`\n=== RESUMEN FINAL QA V16: ${passed} PASARON | ${failed} FALLARON ===`);

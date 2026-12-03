@@ -14,18 +14,18 @@
   <link rel="apple-touch-icon" href="img/icons/p1_icon_3.png">
   <!-- SheetJS (XLSX) para generar el archivo físico de 4 solapas (servicios, POLICIA, EMPRESAS, TARIFAS) compatible con Google Sheets / Drive -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="css/styles.css?v=38">
-  <script src="js/utils/buildInfo.js?v=38"></script>
-  <script src="js/utils/helpers.js?v=38"></script>
-  <script src="js/services/calculator.js?v=38"></script>
-  <script src="js/services/database.js?v=38"></script>
-  <script src="js/services/storage.js?v=38"></script>
-  <script src="js/services/cloudSync.js?v=38"></script>
-  <script src="js/services/exporter.js?v=38"></script>
-  <script src="js/services/platformPc.js?v=38"></script>
-  <script src="js/services/platformApk.js?v=38"></script>
-  <script src="js/services/notifications.js?v=38"></script>
-  <script src="js/configuraciones.js?v=38"></script>
+  <link rel="stylesheet" href="css/styles.css?v=39">
+  <script src="js/utils/buildInfo.js?v=39"></script>
+  <script src="js/utils/helpers.js?v=39"></script>
+  <script src="js/services/calculator.js?v=39"></script>
+  <script src="js/services/database.js?v=39"></script>
+  <script src="js/services/storage.js?v=39"></script>
+  <script src="js/services/cloudSync.js?v=39"></script>
+  <script src="js/services/exporter.js?v=39"></script>
+  <script src="js/services/platformPc.js?v=39"></script>
+  <script src="js/services/platformApk.js?v=39"></script>
+  <script src="js/services/notifications.js?v=39"></script>
+  <script src="js/configuraciones.js?v=39"></script>
 </head>
 
 <body>
@@ -61,8 +61,8 @@
         <span class="accordion-chevron">▶</span>
       </button>
       <div class="accordion-content-body">
-        <p class="text-muted-sm">Cree su Usuario Titular (obligatorio) y vincule opcionalmente su correo de Gmail para
-          crear y guardar automáticamente el archivo de Google Sheets en su cuenta, y active las alertas de servicios.</p>
+        <p class="text-muted-sm">Cree su Usuario Titular (obligatorio) y vincule opcionalmente su correo de Gmail.
+        </p>
 
         <div class="system-status-bar mb-12">
           <span id="dbEngineBadge" class="badge badge-b">SQLite/IndexedDB Local Activo</span>
@@ -72,7 +72,7 @@
 
         <div class="gmail-sync-box mb-14">
           <h4>📧 Usuario Titular y Vinculación con Correo Gmail (Google Sheets en la Nube)</h4>
-          <p class="text-muted-sm">Registre su Usuario Titular (obligatorio) y, si desea respaldo en la nube, vincule su
+          <p class="text-muted-sm">Registre su Usuario y, si desea respaldo en la nube, vincule su
             cuenta Gmail para crear su planilla personal de Google Sheets.</p>
 
           <div id="gmailCuentaActivaBanner" class="banner-edit mb-10">
@@ -88,10 +88,9 @@
                 Chequear Servidor</b> para verificar dónde se guarda en la nube y en local.</span>
           </div>
 
-          <!-- PANEL DE RASTREO EN VIVO: MUESTRA DÓNDE SE GUARDAN LOS DATOS (LOCAL vs GOOGLE SHEETS REMOTO) Y LOS ÚLTIMOS REGISTROS EN LA NUBE -->
+          <!-- PANEL DE RASTREO EN VIVO: RESUMEN DIRECTO DE PROCESOS CHEQUEADOS -->
           <div id="panelRastreoRealGoogleSheets" class="gmail-sync-box gmail-trace-panel mb-10 display-none">
-            <h4 class="gmail-trace-title">🔎 Resultado del Rastreo Real (Base Local vs Google
-              Drive / Google Sheets)</h4>
+            <h4 class="gmail-trace-title">🔎 Resultado del Rastreo:</h4>
             <div id="cuerpoRastreoRealGoogleSheets" class="gmail-trace-body"></div>
           </div>
 
@@ -159,8 +158,8 @@
             <div class="flex-gap-10 mt-4">
               <input type="url" id="inputDirectGoogleSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/..."
                 class="gmail-direct-url-input">
-              <button type="button" class="btn-outline btn-nowrap"
-                onclick="guardarUrlDirectaGoogleSheet()">💾 Guardar Link</button>
+              <button type="button" class="btn-outline btn-nowrap" onclick="guardarUrlDirectaGoogleSheet()">💾 Guardar
+                Link</button>
             </div>
           </div>
         </div>
@@ -199,16 +198,15 @@
         <div class="gmail-sync-box">
           <h4>🔔 Notificaciones Automáticas y Alarmas de Ingreso/Cierre de Servicio</h4>
           <p class="text-muted-sm">
-            • <b>Alarma 1 Minuto Antes de Ingresar al Svc Adicional:</b> Con mensaje y sonido: <i>"recuerda de agendarte
-              por la aplicacion de adicionales (foto)"</i>.<br>
-            • <b>Alarma 1 Minuto Antes de Terminar el Svc Adicional:</b> Con mensaje y sonido: <i>"recuerda de cerrar la
-              aplicación de adicionales (foto)"</i>.<br>
-            • <b>Horarios Contemplados:</b> <code>07:00 a 15:00</code>, <code>15:00 a 23:00</code>,
+            • <b>Alarma 1 Minuto Antes de Ingresar al Svc Adicional:</b> Con mensaje y sonido.<br>
+            • <b>Alarma 1 Minuto Antes de Terminar el Svc Adicional:</b> Con mensaje y sonido.<br>
+            • <b>Horarios Contemplados de inicio del servicio (se pueden agregar mas en <i>"Gestion de
+                Empresas"</i>):</b> <code>07:00 a 15:00</code>, <code>15:00 a 23:00</code>,
             <code>23:00 a 07:00</code>, <code>06:00 a 14:00</code>, <code>14:00 a 22:00</code> y
             <code>22:00 a 06:00</code> (dividido en 2 tramos: <code>22:00 a 23:59</code> y
             <code>00:00 a 06:00</code>).<br>
-            • <b>Alerta 24h Antes y Lectura de Base de Datos:</b> 3 lecturas diarias (08:00, 14:00, 20:00 hs) y 2
-            alertas el día previo (09:00 y 20:00 hs).
+            • <b>Alerta de Svc. 24hs Antes y Lectura de Base de Datos:</b> 3 lecturas diarias (08:00, 14:00, 20:00 hs) y
+            2 alertas el día previo (09:00 y 20:00 hs)de.
           </p>
           <div class="flex-gap-10">
             <button type="button" class="btn-secondary flex-1" onclick="activarYProbarNotificaciones()">🔔 Activar
@@ -522,7 +520,8 @@
     <div class="modal gmail-process-modal">
       <div id="spinnerProcesoVinculacionGmail" class="gmail-spinner" aria-hidden="true"></div>
       <h3 id="tituloProcesoVinculacionGmail" class="about-modal-title">Vinculando cuenta Gmail...</h3>
-      <p id="detalleProcesoVinculacionGmail" class="text-muted-sm margin-0">Iniciando conexión segura con Google Sheets...</p>
+      <p id="detalleProcesoVinculacionGmail" class="text-muted-sm margin-0">Iniciando conexión segura con Google
+        Sheets...</p>
       <div class="gmail-progress-track">
         <div id="barraProcesoVinculacionFill" class="gmail-progress-fill"></div>
       </div>
@@ -532,7 +531,8 @@
         <li id="stepLink3" class="gmail-step-item">3. Chequeando servidor activo y estructura de solapas</li>
         <li id="stepLink4" class="gmail-step-item">4. Rastreando archivo en la nube y activando alertas</li>
       </ul>
-      <p id="hintProcesoVinculacionGmail" class="gmail-process-wait-hint">Por favor aguarde sin tocar otra opción hasta ver el cuadro de activado...</p>
+      <p id="hintProcesoVinculacionGmail" class="gmail-process-wait-hint">Por favor aguarde sin tocar otra opción hasta
+        ver el cuadro de activado...</p>
     </div>
   </div>
 
