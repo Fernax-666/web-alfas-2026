@@ -316,8 +316,7 @@
                 if (acc.autoCreateSupportedOnServer) {
                     lblPermisos.textContent = `🟢 Planilla personal "${sheetTitle}" creada automáticamente en Google Drive`;
                 } else {
-                    const countNube = acc.remoteTurnosCount !== undefined ? `${acc.remoteTurnosCount} turnos sincronizados` : "Sincronizado";
-                    lblPermisos.textContent = `💾 Base Local + ☁️ Planilla personal "${sheetTitle}" (${countNube})`;
+                    lblPermisos.textContent = `⚠️ Base Local activa — Planilla "${sheetTitle}" pendiente de verificación en Google Drive`;
                 }
             }
             const inputDirectUrl = document.getElementById("inputDirectGoogleSheetUrl");
@@ -333,8 +332,8 @@
                     : "servicios, POLICIA, EMPRESAS, TARIFAS";
                 if (lblEstructura) {
                     lblEstructura.textContent = acc.autoCreateSupportedOnServer
-                        ? `🟢 Archivo "${sheetTitle}" creado y verificado en Google Drive con sus 4 solapas (${tabsStr}).`
-                        : `ℹ️ Estado de Rastreo: El perfil "${sheetTitle}" está activo en Base Local y sincronizado en Google Sheets (${tabsStr}).`;
+                        ? `🟢 Archivo "${sheetTitle}" creado y verificado en Google Drive con sus solapas (${tabsStr}).`
+                        : `⚠️ Perfil "${sheetTitle}" guardado en Base Local (sin conexión verificada con Google Sheets aún).`;
                 }
             }
         } else {
@@ -508,6 +507,7 @@
         if (accActual && accActual.email) {
             CloudSync.saveLinkedGmailAccount({
                 ...accActual,
+                sheetId: diag.detectedSheetId || accActual.sheetId || "",
                 sheetUrl: diag.detectedSheetUrl || accActual.sheetUrl || "",
                 cloudCreated: Boolean(diag.newFileCreatedInDrive),
                 autoCreateSupportedOnServer: Boolean(diag.newFileCreatedInDrive),
@@ -930,17 +930,20 @@
                 await Notifications.scheduleServiceReminders(evs, { policiaTitular });
             }
 
-            // Completado 100%: mostrar confirmación visual breve y llevar la vista al cuadro de activado
+            // Completado 100%: mostrar confirmación visual real (nube creada vs solo local sin conexión)
+            const cloudVerified = Boolean(diag && diag.newFileCreatedInDrive && diag.remoteSheetReachable);
             actualizarProcesoVinculacionUI({
                 open: true,
                 step: 4,
                 percent: 100,
-                done: true,
-                title: "¡Cuenta Vinculada y Activada!",
-                detail: `${email} • Planilla lista (${diag ? diag.remoteTurnosCount : evs.length} turnos sincronizados)`
+                done: cloudVerified,
+                title: cloudVerified ? "¡Cuenta Vinculada y Activada!" : "⚠️ Guardado en Base Local",
+                detail: cloudVerified
+                    ? `${email} • Planilla creada en Google Drive (${diag.remoteTurnosCount} turnos sincronizados)`
+                    : `No se pudo crear/verificar la planilla en Google Drive (${(diag && diag.connectionError) || 'Sin conexión'}).`
             });
 
-            await new Promise(resolve => setTimeout(resolve, 850));
+            await new Promise(resolve => setTimeout(resolve, 950));
             actualizarProcesoVinculacionUI({ open: false });
 
             const bannerActivado = document.getElementById("gmailCuentaActivaBanner");
@@ -948,11 +951,18 @@
                 bannerActivado.scrollIntoView({ behavior: "smooth", block: "center" });
             }
 
-            mostrarNotificacion(
-                `✅ Vinculado, Servidor Chequeado y Archivo Rastreado (${diag ? diag.remoteTurnosCount : evs.length} turnos sincronizados)`,
-                "var(--secondary)"
-            );
-            return { ok: true, linkResult: res, diag };
+            if (cloudVerified) {
+                mostrarNotificacion(
+                    `✅ Vinculado, Planilla Creada en Google Drive y Servidor Activo (${diag.remoteTurnosCount} turnos sincronizados)`,
+                    "var(--secondary)"
+                );
+            } else {
+                mostrarNotificacion(
+                    `⚠️ Perfil guardado en Base Local, pero falló la conexión con Google Sheets (${(diag && diag.connectionError) || 'Sin conexión'}). Reintente con internet.`,
+                    "var(--warning)"
+                );
+            }
+            return { ok: cloudVerified, linkResult: res, diag };
         } catch (err) {
             actualizarProcesoVinculacionUI({ open: false });
             mostrarNotificacion("No se pudo completar la vinculación con Google Sheets. Verifique su conexión e intente nuevamente.", "var(--danger)");

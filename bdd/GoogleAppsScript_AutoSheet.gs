@@ -9,6 +9,19 @@
  *  2. `syncTarifas`, `syncPolicias`, `syncEmpresas`, `addServicio`, `deleteServicio`, `getServicios`.
  */
 
+function findExistingSpreadsheetByName(sheetName) {
+  try {
+    const files = DriveApp.getFilesByName(sheetName);
+    while (files.hasNext()) {
+      const f = files.next();
+      if (!f.isTrashed()) {
+        return SpreadsheetApp.openById(f.getId());
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
 function getTargetSpreadsheet(ownerEmail) {
   const props = PropertiesService.getScriptProperties();
   if (ownerEmail && ownerEmail.indexOf('@') !== -1) {
@@ -20,6 +33,16 @@ function getTargetSpreadsheet(ownerEmail) {
         return SpreadsheetApp.openById(existingId);
       } catch (e) {}
     }
+    const defaultName = 'Web_Alfas_2026_' + cleanEmail.split('@')[0];
+    const foundByName = findExistingSpreadsheetByName(defaultName);
+    if (foundByName) {
+      props.setProperty(propKey, foundByName.getId());
+      return foundByName;
+    }
+    const created = SpreadsheetApp.create(defaultName);
+    props.setProperty(propKey, created.getId());
+    try { created.addEditor(cleanEmail); } catch (_) {}
+    return created;
   }
   return SpreadsheetApp.getActiveSpreadsheet();
 }
@@ -72,13 +95,23 @@ function doGet(e) {
       try { ss = SpreadsheetApp.openById(sheetId); } catch (err) { ss = null; }
     }
     if (!ss) {
+      ss = findExistingSpreadsheetByName(sheetName);
+    }
+    if (!ss) {
       try {
         ss = SpreadsheetApp.create(sheetName);
       } catch (createErr) {
-        ss = SpreadsheetApp.getActiveSpreadsheet();
+        return ContentService
+          .createTextOutput(JSON.stringify({
+            ok: false,
+            error: 'No se pudo crear la planilla en Google Drive: ' + String(createErr)
+          }))
+          .setMimeType(ContentService.MimeType.JSON);
       }
-      if (ss) {
-        sheetId = ss.getId();
+    }
+    if (ss) {
+      sheetId = ss.getId();
+      if (email) {
         props.setProperty('SHEET_ID_' + email, sheetId);
       }
     }

@@ -220,8 +220,8 @@ async function runTestSuite() {
     const gasCode = fs.readFileSync(path.resolve(__dirname, '../bdd/GoogleAppsScript_AutoSheet.gs'), 'utf8');
     assertEqual(
         CloudSync.getEndpointUrl(),
-        "https://script.google.com/macros/s/AKfycbzB38OfpQ_-Dx_SoL8GU7Q8p2vZ-oD1kNSXbPljfGUk9fDVll2K3uQXPq88-rVJdmTC/exec",
-        "CloudSync apunta a la nueva implementación de Google Apps Script (2 dic 2026 con soporte PRECARTON)"
+        "https://script.google.com/macros/s/AKfycbw2QbxTAlP_k_76-zpeDhdrSGvX0PbZpbNyOpvrS94xd1S_FMW-COmpXqh738Ty2Bpneg/exec",
+        "CloudSync apunta a la implementación ACTIVA (HTTP 200) de Google Apps Script con auto-creación en Google Drive"
     );
     assertEqual(
         CloudSync.SHEET_STRUCTURE_SCHEMA.PRECARTON,
@@ -370,6 +370,24 @@ async function runTestSuite() {
         true,
         "El panel de Resultado del Rastreo muestra un resumen directo de los procesos chequeados sin preguntas"
     );
+
+    // 12. Diagnóstico honesto ante error HTTP 404 y migración automática de URL caída
+    const origFetch = global.fetch;
+    try {
+        global.fetch = async () => ({ ok: false, status: 404, json: async () => ({}) });
+        const diag404 = await CloudSync.rastrearYVerificarUbicacionRealArchivoCloud({ email: "prueba.test@gmail.com" });
+        assertEqual(
+            diag404.remoteSheetReachable === false &&
+            diag404.newFileCreatedInDrive === false &&
+            diag404.connectionError === "HTTP 404" &&
+            diag404.tabsStatus.POLICIA === "Sin conexión (Base Local)" &&
+            diag404.tabsStatus.servicios.includes("Sin conexión"),
+            true,
+            "Si el servidor Google Sheets responde HTTP 404, el rastreo informa Sin conexión sin falsos positivos de SINCRONIZADA"
+        );
+    } finally {
+        global.fetch = origFetch;
+    }
 
     console.log(`\n=== RESUMEN FINAL QA V16: ${passed} PASARON | ${failed} FALLARON ===`);
     return failed === 0;

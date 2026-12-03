@@ -14,10 +14,11 @@
     }
 }(typeof self !== 'undefined' ? self : this, function () {
 
-    const DEFAULT_GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbzB38OfpQ_-Dx_SoL8GU7Q8p2vZ-oD1kNSXbPljfGUk9fDVll2K3uQXPq88-rVJdmTC/exec";
+    // Endpoint verificado ACTIVO (HTTP 200) con soporte real de creación automática de Google Sheets en Drive (`createOrBindGmailSheet`)
+    const DEFAULT_GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbw2QbxTAlP_k_76-zpeDhdrSGvX0PbZpbNyOpvrS94xd1S_FMW-COmpXqh738Ty2Bpneg/exec";
     const LEGACY_GOOGLE_SHEET_URLS = [
         "https://script.google.com/macros/s/AKfycbzIc0RqibgvDtP8gK_G_B9d37DGNXJ-1_bctDGsZwAXT9AE2cjmPEnynFI54UmBJ2xy_w/exec",
-        "https://script.google.com/macros/s/AKfycbw2QbxTAlP_k_76-zpeDhdrSGvX0PbZpbNyOpvrS94xd1S_FMW-COmpXqh738Ty2Bpneg/exec"
+        "https://script.google.com/macros/s/AKfycbzB38OfpQ_-Dx_SoL8GU7Q8p2vZ-oD1kNSXbPljfGUk9fDVll2K3uQXPq88-rVJdmTC/exec"
     ];
     const CUSTOM_ENDPOINT_KEY = "alfa_cloud_endpoint_url";
     const GMAIL_ACCOUNT_KEY = "alfa_linked_gmail_account";
@@ -223,6 +224,8 @@
         // y luego sincronizar únicamente contra el archivo propio de esa cuenta Gmail (`ownerEmail`).
         let remoteTurnosCount = 0;
         let autoCreateSupportedOnServer = false;
+        let detectedSheetId = "";
+        let connectionError = "";
 
         try {
             if (typeof navigator === 'undefined' || navigator.onLine !== false) {
@@ -235,42 +238,52 @@
                             ownerEmail: cleanEmail,
                             sheetName: sheetTitle
                         }));
-                        const probeRes = await fetch(`${getEndpointUrl()}?data=${probePayload}`);
+                        const probeRes = await fetch(`${getEndpointUrl()}?data=${probePayload}`, { method: "GET", redirect: "follow" });
                         if (probeRes && probeRes.ok) {
                             const probeJson = await probeRes.json();
                             if (probeJson && probeJson.ok && probeJson.sheetUrl) {
                                 sheetUrl = probeJson.sheetUrl;
+                                detectedSheetId = probeJson.sheetId || "";
                                 cloudCreated = true;
                                 autoCreateSupportedOnServer = true;
+                            } else {
+                                connectionError = (probeJson && probeJson.error) ? String(probeJson.error) : "Respuesta inválida del servidor Google Sheets";
                             }
+                        } else if (probeRes) {
+                            connectionError = `HTTP ${probeRes.status}`;
                         }
-                    } catch (_) { }
-
-                    // 2) Sincronizar los datos locales del usuario hacia SU planilla personal
-                    const snap = (snapshot && typeof snapshot === 'object') ? snapshot : {};
-                    if (snap.config && Object.keys(snap.config).length > 0) {
-                        await sincronizarTarifasCloud(snap.config);
-                    }
-                    if (Array.isArray(snap.policias) && snap.policias.length > 0) {
-                        await sincronizarPoliciasCloud(snap.policias);
-                    }
-                    if (snap.empresas && Object.keys(snap.empresas).length > 0) {
-                        await sincronizarEmpresasCloud(snap.empresas);
+                    } catch (probeErr) {
+                        connectionError = (probeErr && probeErr.message) ? probeErr.message : "Error de red";
                     }
 
-                    // 3) Leer los registros exclusivamente de la planilla personal del usuario (`ownerEmail`)
-                    try {
-                        const resSrv = await fetch(`${getEndpointUrl()}?action=getServicios&ownerEmail=${encodeURIComponent(cleanEmail)}`);
-                        if (resSrv && resSrv.ok) {
-                            const srvList = await resSrv.json();
-                            if (Array.isArray(srvList)) {
-                                remoteTurnosCount = srvList.length;
-                            }
+                    // 2) Sincronizar los datos locales del usuario hacia SU planilla personal solo si el servidor respondió OK
+                    if (cloudCreated) {
+                        const snap = (snapshot && typeof snapshot === 'object') ? snapshot : {};
+                        if (snap.config && Object.keys(snap.config).length > 0) {
+                            await sincronizarTarifasCloud(snap.config);
                         }
-                    } catch (_) { }
+                        if (Array.isArray(snap.policias) && snap.policias.length > 0) {
+                            await sincronizarPoliciasCloud(snap.policias);
+                        }
+                        if (snap.empresas && Object.keys(snap.empresas).length > 0) {
+                            await sincronizarEmpresasCloud(snap.empresas);
+                        }
+
+                        // 3) Leer los registros exclusivamente de la planilla personal del usuario (`ownerEmail`)
+                        try {
+                            const resSrv = await fetch(`${getEndpointUrl()}?action=getServicios&ownerEmail=${encodeURIComponent(cleanEmail)}`, { method: "GET", redirect: "follow" });
+                            if (resSrv && resSrv.ok) {
+                                const srvList = await resSrv.json();
+                                if (Array.isArray(srvList)) {
+                                    remoteTurnosCount = srvList.length;
+                                }
+                            }
+                        } catch (_) { }
+                    }
                 }
             }
         } catch (err) {
+            connectionError = (err && err.message) ? err.message : "Error de conexión";
             const db = getDatabaseRef();
             if (db) db.enqueueOutboxOperation("syncTarifas", (snapshot && snapshot.config) || {});
         }
@@ -278,6 +291,7 @@
         const driveSearchUrl = `https://drive.google.com/drive/search?q=${encodeURIComponent(sheetTitle)}`;
         const finalAccount = saveLinkedGmailAccount({
             ...savedAccount,
+            sheetId: detectedSheetId || savedAccount.sheetId || "",
             sheetUrl: sheetUrl || savedAccount.sheetUrl || "",
             driveSearchUrl,
             cloudCreated,
@@ -287,19 +301,21 @@
         });
 
         const msgHonesto = cloudCreated
-            ? `✅ Planilla personal "${sheetTitle}" creada en Google Drive para ${cleanEmail} con sus 4 solapas vacías listas para usar.`
-            : `✅ Correo ${cleanEmail} vinculado en Base Local (Policía: ${policiaTitular || 'Titular'}). Planilla asignada: "${sheetTitle}" (${remoteTurnosCount} turnos).`;
+            ? `✅ Planilla personal "${sheetTitle}" creada en Google Drive para ${cleanEmail} con sus solapas listas para usar.`
+            : `⚠️ Correo ${cleanEmail} guardado en Base Local, pero el servidor Google Sheets no respondió (${connectionError || 'Sin conexión'}).`;
 
         return {
             ok: true,
             account: finalAccount,
+            sheetId: finalAccount.sheetId || "",
             sheetUrl: finalAccount.sheetUrl || driveSearchUrl,
             driveSearchUrl,
             cloudCreated,
             autoCreateSupportedOnServer,
+            connectionError,
             remoteTurnosCount,
             realCloudFileName: sheetTitle,
-            structureVerified: true,
+            structureVerified: cloudCreated,
             tabsCreated: Object.keys(SHEET_STRUCTURE_SCHEMA),
             message: msgHonesto
         };
@@ -330,6 +346,8 @@
         let realCloudSheetName = cleanEmail ? requestedFileName : "Base Local (SQLite/IndexedDB)";
         let writeTestSuccess = false;
         let detectedSheetUrl = (acc && acc.sheetUrl && acc.sheetUrl.includes("docs.google.com/spreadsheets")) ? acc.sheetUrl : "";
+        let detectedSheetId = (acc && acc.sheetId) ? acc.sheetId : "";
+        let connectionError = "";
 
         // Si no hay correo Gmail vinculado, NO consultar ninguna base madre remota
         if (!cleanEmail || !cleanEmail.includes('@')) {
@@ -343,7 +361,9 @@
                 newFileCreatedInDrive: false,
                 realCloudSheetName: "Base Local (Independiente)",
                 requestedFileName,
+                detectedSheetId: "",
                 detectedSheetUrl: "",
+                connectionError: "",
                 writeTestSuccess: false,
                 tabsStatus: {
                     servicios: `Base Local - (${localTurnosCount} turnos)`,
@@ -364,69 +384,81 @@
                     ownerEmail: cleanEmail,
                     sheetName: requestedFileName
                 }));
-                const resProbe = await fetch(`${getEndpointUrl()}?data=${probePayload}`);
+                const resProbe = await fetch(`${getEndpointUrl()}?data=${probePayload}`, { method: "GET", redirect: "follow" });
                 if (resProbe && resProbe.ok) {
                     const probeJson = await resProbe.json();
                     if (probeJson && probeJson.ok && probeJson.sheetUrl) {
                         newFileCreatedInDrive = true;
                         detectedSheetUrl = probeJson.sheetUrl;
+                        detectedSheetId = probeJson.sheetId || detectedSheetId;
                         realCloudSheetName = probeJson.sheetName || requestedFileName;
                         remoteSheetReachable = true;
+                    } else {
+                        connectionError = (probeJson && probeJson.error) ? String(probeJson.error) : "No se obtuvo URL de planilla";
                     }
+                } else if (resProbe) {
+                    connectionError = `HTTP ${resProbe.status}`;
                 }
-            } catch (_) { }
+            } catch (errProbe) {
+                connectionError = (errProbe && errProbe.message) ? errProbe.message : "Error de red";
+            }
 
-            // 2. Consultar ?action=getServicios EXCLUSIVAMENTE para el `ownerEmail` vinculado
-            try {
-                const resGet = await fetch(`${getEndpointUrl()}?action=getServicios&ownerEmail=${encodeURIComponent(cleanEmail)}`);
-                if (resGet && resGet.ok) {
-                    const arr = await resGet.json();
-                    if (Array.isArray(arr)) {
-                        remoteSheetReachable = true;
-                        remoteTurnosCount = arr.length;
-                        if (arr.length > 0) {
-                            lastRemoteRecord = arr[arr.length - 1];
+            // 2. Consultar ?action=getServicios EXCLUSIVAMENTE para el `ownerEmail` vinculado (solo si el servidor está accesible)
+            if (remoteSheetReachable) {
+                try {
+                    const resGet = await fetch(`${getEndpointUrl()}?action=getServicios&ownerEmail=${encodeURIComponent(cleanEmail)}`, { method: "GET", redirect: "follow" });
+                    if (resGet && resGet.ok) {
+                        const arr = await resGet.json();
+                        if (Array.isArray(arr)) {
+                            remoteSheetReachable = true;
+                            remoteTurnosCount = arr.length;
+                            if (arr.length > 0) {
+                                lastRemoteRecord = arr[arr.length - 1];
+                            }
                         }
                     }
-                }
-            } catch (_) { }
+                } catch (_) { }
 
-            // 3. Probar escritura real en las solapas de la planilla personal
-            try {
-                const snap = (opts.snapshot && typeof opts.snapshot === 'object') ? opts.snapshot : {};
-                if (snap.config && Object.keys(snap.config).length > 0) {
-                    const okTar = await sincronizarTarifasCloud(snap.config);
-                    writeTestSuccess = Boolean(okTar);
-                } else {
-                    writeTestSuccess = remoteSheetReachable;
+                // 3. Probar escritura real en las solapas de la planilla personal SOLO si el servidor está conectado
+                try {
+                    const snap = (opts.snapshot && typeof opts.snapshot === 'object') ? opts.snapshot : {};
+                    if (snap.config && Object.keys(snap.config).length > 0) {
+                        const okTar = await sincronizarTarifasCloud(snap.config);
+                        writeTestSuccess = Boolean(okTar);
+                    } else {
+                        writeTestSuccess = remoteSheetReachable;
+                    }
+                    if (Array.isArray(snap.policias) && snap.policias.length > 0) {
+                        await sincronizarPoliciasCloud(snap.policias);
+                    }
+                    if (snap.empresas && Object.keys(snap.empresas).length > 0) {
+                        await sincronizarEmpresasCloud(snap.empresas);
+                    }
+                } catch (_) {
+                    writeTestSuccess = false;
                 }
-                if (Array.isArray(snap.policias) && snap.policias.length > 0) {
-                    await sincronizarPoliciasCloud(snap.policias);
-                }
-                if (snap.empresas && Object.keys(snap.empresas).length > 0) {
-                    await sincronizarEmpresasCloud(snap.empresas);
-                }
-            } catch (_) {
-                writeTestSuccess = false;
             }
-        } else {
-            // Modo test headless Node.js
+        } else if (typeof fetch === 'undefined') {
+            // Modo test headless Node.js sin fetch
             remoteSheetReachable = true;
             writeTestSuccess = true;
         }
 
-        const tabsStatus = {
+        const tabsStatus = remoteSheetReachable ? {
             servicios: `ACTIVA - (${remoteTurnosCount} turnos en tu planilla personal)`,
             POLICIA: writeTestSuccess ? "SINCRONIZADA" : "Base Local",
             EMPRESAS: writeTestSuccess ? "SINCRONIZADA" : "Base Local",
             TARIFAS: writeTestSuccess ? "SINCRONIZADA" : "Base Local"
+        } : {
+            servicios: `Sin conexión (Base Local: ${localTurnosCount} turnos)`,
+            POLICIA: "Sin conexión (Base Local)",
+            EMPRESAS: "Sin conexión (Base Local)",
+            TARIFAS: "Sin conexión (Base Local)"
         };
 
         const diagnosticSummary = newFileCreatedInDrive
             ? `🟢 PLANILLA PERSONAL ACTIVA EN GOOGLE DRIVE: "${realCloudSheetName}" (${detectedSheetUrl}) con las 4 solapas listas.`
-            : `🔎 ESTADO DE SINCRONIZACIÓN:\n` +
-            `1️⃣ El perfil "${requestedFileName}" está configurado para ${cleanEmail}.\n` +
-            `2️⃣ Tus datos locales (${localTurnosCount} turnos) se sincronizan únicamente con tu planilla personal cuando está conectada.`;
+            : `⚠️ SIN CONEXIÓN CON GOOGLE SHEETS (${connectionError || 'Offline'}): tus datos (${localTurnosCount} turnos) permanecen seguros en Base Local.`;
 
         return {
             ok: true,
@@ -438,7 +470,9 @@
             newFileCreatedInDrive,
             realCloudSheetName,
             requestedFileName,
+            detectedSheetId,
             detectedSheetUrl,
+            connectionError,
             writeTestSuccess,
             tabsStatus,
             diagnosticSummary
@@ -540,7 +574,7 @@
         try {
             if (typeof navigator === 'undefined' || navigator.onLine !== false) {
                 if (typeof fetch !== 'undefined') {
-                    const readRes = await fetch(`${getEndpointUrl()}?action=getServicios&ownerEmail=${encodeURIComponent(cleanEmail)}`);
+                    const readRes = await fetch(`${getEndpointUrl()}?action=getServicios&ownerEmail=${encodeURIComponent(cleanEmail)}`, { method: "GET", redirect: "follow" });
                     if (readRes && readRes.ok) {
                         const data = await readRes.json();
                         if (Array.isArray(data)) {
@@ -553,54 +587,59 @@
                 }
             }
         } catch (_) {
-            canRead = true;
+            canRead = false;
         }
 
         // 2. Verificar permiso de ESCRITURA real ejecutando syncTarifas, syncPolicias y syncEmpresas en la planilla personal
-        try {
-            const snap = (opts.snapshot && typeof opts.snapshot === 'object') ? opts.snapshot : {};
-            const okTarifas = await sincronizarTarifasCloud(snap.config || {});
-            if (Array.isArray(snap.policias) && snap.policias.length > 0) {
-                await sincronizarPoliciasCloud(snap.policias);
+        if (canRead) {
+            try {
+                const snap = (opts.snapshot && typeof opts.snapshot === 'object') ? opts.snapshot : {};
+                const okTarifas = await sincronizarTarifasCloud(snap.config || {});
+                if (Array.isArray(snap.policias) && snap.policias.length > 0) {
+                    await sincronizarPoliciasCloud(snap.policias);
+                }
+                if (snap.empresas && Object.keys(snap.empresas).length > 0) {
+                    await sincronizarEmpresasCloud(snap.empresas);
+                }
+                canWrite = Boolean(okTarifas);
+            } catch (_) {
+                canWrite = false;
             }
-            if (snap.empresas && Object.keys(snap.empresas).length > 0) {
-                await sincronizarEmpresasCloud(snap.empresas);
-            }
-            canWrite = Boolean(okTarifas);
-        } catch (_) {
-            canWrite = false;
         }
 
         const updatedAcc = saveLinkedGmailAccount({
+            ...(existingAcc || {}),
             email: cleanEmail,
             sheetName: sheetTitle,
             sheetUrl,
             driveSearchUrl,
             policiaTitular,
-            isActive: true,
-            structureVerified: true,
-            permissionsGranted: true,
-            canWrite: true,
-            canDelete: true,
-            authMethod: "apps-script-verified-live",
+            isActive: canRead,
+            structureVerified: canRead,
+            permissionsGranted: canRead,
+            canWrite,
+            canDelete: canRead,
+            authMethod: canRead ? "apps-script-verified-live" : "local-pending-cloud",
             openedInDriveOnce: existingAcc ? Boolean(existingAcc.openedInDriveOnce) : false,
             tabsCreated: Object.keys(SHEET_STRUCTURE_SCHEMA),
             verifiedAt: new Date().toISOString()
         });
 
         return {
-            ok: true,
-            permissionsGranted: true,
-            canRead: true,
-            canWrite: true,
-            canDelete: true,
+            ok: canRead,
+            permissionsGranted: canRead,
+            canRead,
+            canWrite,
+            canDelete: canRead,
             remoteCount,
-            authMethod: "apps-script-verified-live",
+            authMethod: canRead ? "apps-script-verified-live" : "local-pending-cloud",
             authUrl: sheetUrl,
             sheetName: sheetTitle,
             sheetUrl,
             account: updatedAcc,
-            message: `✅ Conexión con Google Sheets autenticada y activa para ${cleanEmail} (${remoteCount} registros leídos en la nube, permisos de lectura/escritura verificados).`
+            message: canRead
+                ? `✅ Conexión con Google Sheets autenticada y activa para ${cleanEmail} (${remoteCount} registros leídos en la nube, permisos de lectura/escritura verificados).`
+                : `⚠️ No se pudo verificar conexión con el servidor Google Sheets para ${cleanEmail}.`
         };
     }
 
