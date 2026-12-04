@@ -216,18 +216,28 @@
         bloque.style.display = hayAlgo ? "" : "none";
     }
 
-    function generarSelect(cellKey, valorActual) {
-        const safeKey = escapeHTML(cellKey);
-        let opts = `<option value="">— Sin asignar —</option>`;
+    function construirOpcionesBasePolicias() {
+        let html = `<option value="">— Sin asignar —</option>`;
         policias.forEach(p => {
             const nombre = typeof p === "object" ? p.nombre : String(p);
             const jerarquia = (typeof p === "object" && p.jerarquia) ? `${p.jerarquia} ` : "";
-            const etiqueta = `${jerarquia}${nombre}`;
-            const isSelected = nombre === valorActual ? 'selected' : '';
-            opts += `<option value="${escapeHTML(nombre)}" ${isSelected}>${escapeHTML(etiqueta)}</option>`;
+            html += `<option value="${escapeHTML(nombre)}">${escapeHTML(jerarquia + nombre)}</option>`;
         });
-        const isFeriado = valorActual === 'Feriado' ? 'selected' : '';
-        opts += `<option value="Feriado" ${isFeriado}>Feriado</option>`;
+        html += `<option value="Feriado">Feriado</option>`;
+        return html;
+    }
+
+    function generarSelect(cellKey, valorActual, cachedOptsHtml) {
+        const safeKey = escapeHTML(cellKey);
+        let opts = cachedOptsHtml || construirOpcionesBasePolicias();
+        if (valorActual) {
+            const safeTarget = `value="${escapeHTML(valorActual)}"`;
+            if (opts.includes(safeTarget)) {
+                opts = opts.replace(safeTarget, `${safeTarget} selected`);
+            } else {
+                opts += `<option value="${escapeHTML(valorActual)}" selected>${escapeHTML(valorActual)}</option>`;
+            }
+        }
 
         const labelCompleta = obtenerEtiquetaCompletaPolicia(valorActual);
         const tagVisibleClass = valorActual ? 'policia-selected-tag visible' : 'policia-selected-tag';
@@ -376,6 +386,8 @@
         if (!tbody) return;
         tbody.innerHTML = "";
         const diasEnMes = new Date(anio, mes + 1, 0).getDate();
+        const basePolOptionsHtml = construirOpcionesBasePolicias();
+        const frag = document.createDocumentFragment();
 
         for (let dia = 1; dia <= diasEnMes; dia++) {
             const fecha = new Date(anio, mes, dia);
@@ -419,12 +431,13 @@
 
                 const td = document.createElement("td");
                 td.className = `turno-col-${idx % 5}`;
-                td.innerHTML = generarSelect(cellKey, valorGuardado);
+                td.innerHTML = generarSelect(cellKey, valorGuardado, basePolOptionsHtml);
                 tr.appendChild(td);
             });
 
-            tbody.appendChild(tr);
+            frag.appendChild(tr);
         }
+        tbody.appendChild(frag);
 
         document.querySelectorAll(".planilla-table select").forEach(sel => {
             if (sel.value) sel.classList.add("asignado");
@@ -843,6 +856,11 @@
     async function exportarPrecartonPDF() {
         try {
             persistirPlanillaActual(true);
+            if (typeof window.jspdf === 'undefined' && Utils.loadScriptOnce) {
+                mostrarNotificacion("Preparando generador PDF...", "var(--primary)");
+                await Utils.loadScriptOnce('js/vendor/jspdf.umd.min.js');
+                await Utils.loadScriptOnce('js/vendor/jspdf.plugin.autotable.min.js');
+            }
             if (typeof window.jspdf === 'undefined') {
                 mostrarNotificacion("La librería jsPDF no está disponible", "var(--danger)");
                 return;

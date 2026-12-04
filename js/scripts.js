@@ -190,6 +190,8 @@ let graficoAnualInstance = null;
 let graficoAnualHorizontalInstance = null;
 let calendar = null;
 let _currentMobileTab = 'agenda';
+let _resumenDirty = true;
+let _historialDirty = true;
 let _periodoRapidoHistorial = 'mensual';
 let _servicioPendienteEliminar = null;
 let _fechaModalDetalleDia = "";
@@ -1135,6 +1137,12 @@ function autoFitCalendarNoScroll() {
  */
 async function capturarYCompartirCalendarioWhatsApp() {
     const targetEl = document.getElementById("zonaCapturaCalendario") || document.getElementById("calendar");
+    if (targetEl && typeof html2canvas === 'undefined' && Utils.loadScriptOnce) {
+        try {
+            mostrarNotificacion("Preparando captura de calendario...", "var(--primary)");
+            await Utils.loadScriptOnce('js/vendor/html2canvas.min.js');
+        } catch (_) {}
+    }
     if (!targetEl || typeof html2canvas === 'undefined') {
         return mostrarNotificacion("Herramienta de captura no disponible", "var(--danger)");
     }
@@ -1332,12 +1340,66 @@ function popularFiltroMeses() {
     }
 }
 
-function actualizarTodo() {
-    popularFiltroMeses();
-    actualizarTabla();
-    aplicarFiltros();
+/**
+ * Actualiza únicamente los 3 KPIs rápidos superiores de Agenda en < 1ms
+ * sin construir gráficos ni filas de Historial mientras esas solapas estén ocultas.
+ */
+function actualizarKPIsRapidosAgenda() {
+    if (!calendar) return;
+    const mesFiltroElem = document.getElementById("filtroMesDashboard");
+    const refDate = obtenerFechaReferenciaActiva();
+    const activeYM = (mesFiltroElem && mesFiltroElem.value) ? mesFiltroElem.value : getLocalYM(refDate);
+    let totalTurnosMes = 0;
+    let totalCostoMes = 0;
+
+    calendar.getEvents().forEach(ev => {
+        const p = ev.extendedProps || {};
+        if (p.isPrecartonOtro || !ev.start) return;
+        if (getLocalYM(ev.start) !== activeYM) return;
+        totalTurnosMes++;
+        const costVal = (p.cost !== undefined) ? Number(p.cost) : (p.costo !== undefined ? Number(p.costo) : 0);
+        if (Number.isFinite(costVal)) totalCostoMes += costVal;
+    });
+
+    const statTurnos = document.getElementById("stat-turnos");
+    const statCosto = document.getElementById("stat-costo");
+    const statPol = document.getElementById("stat-policias");
+    if (statTurnos) statTurnos.textContent = totalTurnosMes;
+    if (statCosto) statCosto.textContent = `$${totalCostoMes.toLocaleString('es-AR')}`;
+    if (statPol) statPol.textContent = policias.length;
+}
+
+/**
+ * Carga `chart.umd.min.js` local bajo demanda (solo al abrir Gráficos) y renderiza las estadísticas.
+ */
+async function ensureChartsAndRenderResumen() {
+    if (typeof Chart === 'undefined' && Utils.loadScriptOnce) {
+        try {
+            await Utils.loadScriptOnce('js/vendor/chart.umd.min.js');
+        } catch (err) {
+            console.warn("No se pudo cargar Chart.js local:", err);
+        }
+    }
     calcularResumen();
+    _resumenDirty = false;
+}
+
+function actualizarTodo() {
+    _resumenDirty = true;
+    _historialDirty = true;
+    popularFiltroMeses();
+    actualizarKPIsRapidosAgenda();
     actualizarEstadoBaseDatosUI();
+
+    const isDesktop = (typeof window !== 'undefined' && window.innerWidth > 768);
+    if (_currentMobileTab === 'resumen' || isDesktop) {
+        ensureChartsAndRenderResumen();
+    }
+    if (_currentMobileTab === 'historial' || isDesktop) {
+        actualizarTabla();
+        aplicarFiltros();
+        _historialDirty = false;
+    }
 }
 
 function actualizarTabla() {
@@ -1349,6 +1411,7 @@ function actualizarTabla() {
         .filter(e => !(e.extendedProps && e.extendedProps.isPrecartonOtro))
         .sort((a, b) => b.start - a.start);
 
+    const frag = document.createDocumentFragment();
     sorted.forEach(e => {
         let p = e.extendedProps || {};
         let costVal = (p.cost !== undefined) ? Number(p.cost) : (p.costo !== undefined ? Number(p.costo) : 0);
@@ -1377,8 +1440,9 @@ function actualizarTabla() {
             <td>${catBadge}</td>
             <td class="font-weight-600">$${safeCosto}</td>
         `;
-        tbody.appendChild(tr);
+        frag.appendChild(tr);
     });
+    tbody.appendChild(frag);
 }
 
 function aplicarPeriodoRapidoHistorial(periodo) {
@@ -2225,6 +2289,33 @@ async function cargarServiciosDesdeCloud(opts = {}) {
     }
 }
 
+function mergeRemotePrecartonIntoLocal(remotePrecarton) {
+    if (!Array.isArray(remotePrecarton) || remotePrecarton.length === 0) return false;
+    const localPrecarton = Storage.loadPrecartonRegistros ? Storage.loadPrecartonRegistros() : [];
+    const mergedMap = new Map();
+    [...remotePrecarton, ...localPrecarton].forEach(r => {
+        if (!r || !r.fecha || !r.policia || !r.empresa) return;
+        const normTurno = Utils.normalizeTurnoValue ? Utils.normalizeTurnoValue(r.turno || r.Turno || "") : String(r.turno || "").trim();
+        const normFecha = String(r.fecha).split("T")[0].trim();
+        const normEmp = String(r.empresa).trim();
+        const normPol = String(r.policia).trim();
+        const k = `${normFecha}_${normEmp.toUpperCase()}_${normPol.toUpperCase()}_${normTurno}`;
+        if (!mergedMap.has(k)) {
+            mergedMap.set(k, {
+                dia: r.dia || "",
+                fecha: normFecha,
+                empresa: normEmp,
+                policia: normPol,
+                turno: normTurno
+            });
+        }
+    });
+    if (Storage.savePrecartonRegistros) {
+        Storage.savePrecartonRegistros(Array.from(mergedMap.values()));
+    }
+    return true;
+}
+
 function procesarYMostrarServiciosCloud(serviciosList) {
     if (!Array.isArray(serviciosList)) return;
     let eventosFinales = [];
@@ -2324,9 +2415,18 @@ function cambiarTabMovil(tabName) {
         setTimeout(() => {
             calendar.updateSize();
             autoFitCalendarNoScroll();
-        }, 60);
+        }, 40);
     } else if (tabName === "resumen") {
-        calcularResumen();
+        if (_resumenDirty || typeof Chart === 'undefined') {
+            ensureChartsAndRenderResumen();
+        }
+    } else if (tabName === "historial") {
+        if (_historialDirty) {
+            popularFiltroMeses();
+            actualizarTabla();
+            aplicarFiltros();
+            _historialDirty = false;
+        }
     }
 }
 
@@ -2368,19 +2468,34 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
             setTimeout(() => posicionarCalendarioEnServicio(requestedDate), 300);
         }
 
-        cargarServiciosDesdeCloud().then(() => {
-            // Iniciar motor de notificaciones (permisos al instalar, 3 lecturas/día y 2 alertas 24h antes)
+        // Lectura 100% Local instantánea al abrir o cambiar de solapa (0 llamadas a Google Sheets)
+        cargarDesdeBaseLocal(false);
+        actualizarEstadoBaseDatosUI();
+
+        // Iniciar motor de notificaciones y actualización periódica en segundo plano de forma diferida
+        const startBgEngine = () => {
             if (Notifications && typeof Notifications.initNotificationEngine === 'function') {
-                const acc = CloudSync.getLinkedGmailAccount ? CloudSync.getLinkedGmailAccount() : null;
                 window.posicionarCalendarioEnServicio = posicionarCalendarioEnServicio;
                 Notifications.initNotificationEngine({
                     policiaTitular: obtenerPoliciaTitularPredefinido(),
+                    hasLinkedCloud: () => Boolean(CloudSync && typeof CloudSync.hasLinkedPersonalCloudAccount === 'function' && CloudSync.hasLinkedPersonalCloudAccount()),
+                    flushOutbox: () => (CloudSync && typeof CloudSync.flushOutboxCloud === 'function' ? CloudSync.flushOutboxCloud() : Promise.resolve({ processed: 0, remaining: 0 })),
                     fetchCloudServices: () => CloudSync.obtenerServiciosCloud(),
+                    fetchCloudPrecarton: () => (CloudSync && typeof CloudSync.obtenerPrecartonCloud === 'function' ? CloudSync.obtenerPrecartonCloud() : Promise.resolve(null)),
                     getLocalEvents: () => calendar
                         ? calendar.getEvents().filter(e => !(e.extendedProps && e.extendedProps.isPrecartonOtro))
                         : safeParse("eventos", []),
-                    onNewChangesDetected: (cloudData) => {
-                        procesarYMostrarServiciosCloud(cloudData);
+                    onNewChangesDetected: (cloudData, remotePrecarton) => {
+                        const updatedPrec = mergeRemotePrecartonIntoLocal(remotePrecarton);
+                        if (Array.isArray(cloudData) && cloudData.length > 0) {
+                            procesarYMostrarServiciosCloud(cloudData);
+                        } else if (updatedPrec) {
+                            cargarDesdeBaseLocal(true);
+                        }
+                        if (typeof localStorage !== 'undefined') {
+                            try { localStorage.setItem(CLOUD_LAST_PULL_TS_KEY, String(Date.now())); } catch (_) {}
+                        }
+                        actualizarEstadoBaseDatosUI();
                     },
                     onAlertBanner: (alertInfo) => {
                         mostrarBannerServicioProximo(alertInfo);
@@ -2390,8 +2505,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
                     }
                 });
             }
-        });
-        actualizarEstadoBaseDatosUI();
+        };
+
+        if (typeof window.requestIdleCallback === 'function') {
+            window.requestIdleCallback(startBgEngine, { timeout: 1500 });
+        } else {
+            setTimeout(startBgEngine, 450);
+        }
 
         window.addEventListener('online', () => {
             CloudSync.flushOutboxCloud().then(() => actualizarEstadoBaseDatosUI());
@@ -2432,6 +2552,9 @@ if (typeof module !== 'undefined' && module.exports) {
         irAConfiguracionPrimerInicio,
         shouldAutoSyncCloudNow,
         cargarDesdeBaseLocal,
+        actualizarKPIsRapidosAgenda,
+        ensureChartsAndRenderResumen,
+        mergeRemotePrecartonIntoLocal,
         formatFechaTituloModalDia,
         formatTurnoModalDia,
         compareCalendarEventsByShiftHour,

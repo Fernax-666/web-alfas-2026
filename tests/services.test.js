@@ -513,6 +513,57 @@ async function runTestSuite() {
         "Android APK usa listener táctil directo (bindInstantCalendarDayTap + touch-action: manipulation) sin CSS zoom para abrir el modal al instante"
     );
 
+    // 18. Navegación APK sin CDN externos bloqueantes (js/vendor local), lectura 100% local en solapas y sincronización en segundo plano
+    const buildApkScriptCode = fs.readFileSync(path.resolve(__dirname, '../scripts/build-apk-assets.js'), 'utf8');
+    const swJsCode = fs.readFileSync(path.resolve(__dirname, '../sw.js'), 'utf8');
+    const storageJsCode = fs.readFileSync(path.resolve(__dirname, '../js/services/storage.js'), 'utf8');
+    const notifJsCode = fs.readFileSync(path.resolve(__dirname, '../js/services/notifications.js'), 'utf8');
+    const vendorFilesExpected = [
+        'js/vendor/fullcalendar.min.js',
+        'js/vendor/fullcalendar-es.min.js',
+        'js/vendor/chart.umd.min.js',
+        'js/vendor/html2canvas.min.js',
+        'js/vendor/jspdf.umd.min.js',
+        'js/vendor/jspdf.plugin.autotable.min.js'
+    ];
+    const hasAnyCdnUrl = /cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com/.test(
+        indexHtml + precartonHtml + configHtml
+    );
+    assertEqual(hasAnyCdnUrl, false, "Los 3 HTML tienen 0 referencias CDN externas bloqueantes al cambiar de solapa");
+    assertEqual(
+        vendorFilesExpected.every(f =>
+            fs.existsSync(path.resolve(__dirname, '..', f)) &&
+            buildApkScriptCode.includes(f) &&
+            swJsCode.includes(f)
+        ),
+        true,
+        "Los 6 paquetes en js/vendor/ existen localmente y están registrados en build-apk-assets.js y sw.js"
+    );
+    const initStorageBody = storageJsCode.slice(
+        storageJsCode.indexOf('function initStorage('),
+        storageJsCode.indexOf('function savePolicias(')
+    );
+    assertEqual(
+        !initStorageBody.includes('syncStateToLocalDB') &&
+        scriptsJs.includes('cargarDesdeBaseLocal(false);') &&
+        !scriptsJs.includes('cargarServiciosDesdeCloud().then(') &&
+        scriptsJs.includes('_resumenDirty') &&
+        scriptsJs.includes('_historialDirty') &&
+        scriptsJs.includes('ensureChartsAndRenderResumen'),
+        true,
+        "initStorage y DOMContentLoaded leen 100% local sin reescrituras IndexedDB ni renderizado bloqueante de solapas ocultas"
+    );
+    assertEqual(
+        precartonJsCode.includes('createDocumentFragment') &&
+        precartonJsCode.includes("loadScriptOnce('js/vendor/jspdf.umd.min.js')") &&
+        scriptsJs.includes("loadScriptOnce('js/vendor/html2canvas.min.js')") &&
+        notifJsCode.includes("appStateChange") &&
+        notifJsCode.includes("callbacks.flushOutbox") &&
+        notifJsCode.includes("callbacks.fetchCloudPrecarton"),
+        true,
+        "Precartón usa DocumentFragment + jsPDF lazy; el motor de notificaciones ejecuta flushOutbox, fetchCloudPrecarton y appStateChange en segundo plano"
+    );
+
     console.log(`\n=== RESUMEN FINAL QA V16: ${passed} PASARON | ${failed} FALLARON ===`);
     return failed === 0;
 }

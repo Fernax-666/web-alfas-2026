@@ -668,25 +668,48 @@
         const currentSlot = getCurrentDailySyncSlot(now);
         const meta = loadNotifMeta();
 
+        if (callbacks && typeof callbacks.hasLinkedCloud === 'function' && !callbacks.hasLinkedCloud()) {
+            const currentLocalEvents = (callbacks && typeof callbacks.getLocalEvents === 'function')
+                ? callbacks.getLocalEvents()
+                : [];
+            await scheduleServiceReminders(currentLocalEvents, {
+                policiaTitular: callbacks ? callbacks.policiaTitular : "",
+                onAlertBanner: callbacks ? callbacks.onAlertBanner : undefined
+            });
+            return { checked: false, changesDetected: false, slot: currentSlot };
+        }
+
+        // 1. Vaciado silencioso en segundo plano de altas/ediciones offline pendientes en sync_outbox
+        if (callbacks && typeof callbacks.flushOutbox === 'function') {
+            try {
+                await callbacks.flushOutbox();
+            } catch (_) {}
+        }
+
         const shouldRunCloudRead = Boolean(callbacks && callbacks.force) || (meta.lastDbSyncSlot !== currentSlot);
         let changesDetected = false;
 
         if (shouldRunCloudRead && callbacks && typeof callbacks.fetchCloudServices === 'function') {
             try {
-                const cloudData = await callbacks.fetchCloudServices();
+                const [cloudData, remotePrecarton] = await Promise.all([
+                    callbacks.fetchCloudServices(),
+                    typeof callbacks.fetchCloudPrecarton === 'function' ? callbacks.fetchCloudPrecarton() : Promise.resolve(null)
+                ]);
                 meta.lastDbSyncSlot = currentSlot;
                 meta.lastSyncTimestamp = now.toISOString();
 
-                if (Array.isArray(cloudData) && cloudData.length > 0) {
-                    const newHash = `${cloudData.length}_${JSON.stringify(cloudData.slice(0, 25))}`;
+                const srvLen = Array.isArray(cloudData) ? cloudData.length : 0;
+                const precLen = Array.isArray(remotePrecarton) ? remotePrecarton.length : 0;
+                if (srvLen > 0 || precLen > 0) {
+                    const newHash = `${srvLen}_${precLen}_${JSON.stringify((cloudData || []).slice(0, 25))}_${JSON.stringify((remotePrecarton || []).slice(0, 25))}`;
                     if (meta.knownEventsHash && meta.knownEventsHash !== newHash) {
                         changesDetected = true;
                         await dispatchImmediateNotification({
                             title: "🔄 Base de Datos Actualizada",
-                            body: `Se detectaron nuevos cambios en la programación de servicios (${cloudData.length} registros activos).`
+                            body: `Se detectaron nuevos cambios en la programación de servicios (${srvLen + precLen} registros activos).`
                         });
                         if (typeof callbacks.onNewChangesDetected === 'function') {
-                            callbacks.onNewChangesDetected(cloudData);
+                            callbacks.onNewChangesDetected(cloudData, remotePrecarton);
                         }
                     }
                     meta.knownEventsHash = newHash;
@@ -761,6 +784,18 @@
                     runPeriodicDatabaseCheck({ ...callbacks, force: false });
                 }
             });
+
+            // Listener nativo Android APK (@capacitor/app) para sincronizar en segundo plano al reanudar la app
+            const capAppPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+            if (capAppPlugin && typeof capAppPlugin.addListener === 'function') {
+                try {
+                    capAppPlugin.addListener('appStateChange', ({ isActive }) => {
+                        if (isActive) {
+                            runPeriodicDatabaseCheck({ ...callbacks, force: false });
+                        }
+                    });
+                } catch (_) {}
+            }
         }
     }
 

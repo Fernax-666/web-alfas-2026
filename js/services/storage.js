@@ -115,16 +115,17 @@
             if (localStorage.getItem("eventos") === null) {
                 localStorage.setItem("eventos", JSON.stringify([]));
             }
-            localStorage.setItem("colores_policia", JSON.stringify(coloresPolicia));
+            const nextColorsStr = JSON.stringify(coloresPolicia);
+            if (localStorage.getItem("colores_policia") !== nextColorsStr) {
+                localStorage.setItem("colores_policia", nextColorsStr);
+            }
             localStorage.setItem(MASTER_DATA_VERSION_KEY, "true");
         }
 
+        // Solo abrir conexión local al inicializar/leer; evitar reescribir las 6 tablas IndexedDB en cada cambio de solapa
         const db = getDatabaseRef();
         if (db && typeof db.initDatabase === 'function') {
-            db.initDatabase().then(() => {
-                const evs = safeParse(storageObj, "eventos", []);
-                db.syncStateToLocalDB({ config, policias, empresas, coloresPolicia, eventos: evs });
-            }).catch(() => { });
+            db.initDatabase().catch(() => { });
         }
 
         return {

@@ -473,6 +473,40 @@
         return !alreadyShown;
     }
 
+    const _loadedScriptsCache = {};
+
+    /**
+     * Carga un script local (ej. js/vendor/*.js) bajo demanda una sola vez para no
+     * bloquear el renderizado inicial al cambiar de solapa en la APK.
+     * @param {string} src
+     * @returns {Promise<boolean>}
+     */
+    function loadScriptOnce(src) {
+        if (!src || typeof document === 'undefined') {
+            return Promise.resolve(false);
+        }
+        if (_loadedScriptsCache[src]) {
+            return _loadedScriptsCache[src];
+        }
+        const existing = document.querySelector(`script[src="${src}"]`);
+        if (existing) {
+            _loadedScriptsCache[src] = Promise.resolve(true);
+            return _loadedScriptsCache[src];
+        }
+        _loadedScriptsCache[src] = new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = src;
+            script.async = true;
+            script.onload = () => resolve(true);
+            script.onerror = (err) => {
+                delete _loadedScriptsCache[src];
+                reject(err || new Error(`No se pudo cargar ${src}`));
+            };
+            (document.head || document.body || document.documentElement).appendChild(script);
+        });
+        return _loadedScriptsCache[src];
+    }
+
     return {
         AVAILABLE_THEMES,
         AVAILABLE_SPLASH_COVERS,
@@ -500,6 +534,7 @@
         setSplashCover,
         getCoverIconSet,
         applySplashCoverIconTheme,
-        shouldShowSplashOnce
+        shouldShowSplashOnce,
+        loadScriptOnce
     };
 }));
