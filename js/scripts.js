@@ -832,6 +832,12 @@ function initCalendar() {
                 labelPolicia: evInfo.policiaLargo,
                 labelHorario: evInfo.horarioLargo
             });
+        },
+        datesSet: function () {
+            setTimeout(() => autoFitCalendarNoScroll(), 40);
+        },
+        eventsSet: function () {
+            setTimeout(() => autoFitCalendarNoScroll(), 40);
         }
     });
     calendar.render();
@@ -839,7 +845,38 @@ function initCalendar() {
         if (calendar && typeof calendar.updateSize === 'function') {
             calendar.updateSize();
         }
+        autoFitCalendarNoScroll();
     }, 80);
+}
+
+/**
+ * Ajusta dinámicamente la densidad del calendario en móvil/APK para que TODAS las semanas
+ * del mes (incluida la última fila 27–31) entren completas hasta la barra inferior
+ * SIN generar scroll ni cortar celdas.
+ */
+function autoFitCalendarNoScroll() {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+    const card = document.getElementById("zonaCapturaCalendario");
+    if (!card) return;
+    const scroller = card.querySelector(".fc-daygrid-body") ? card.querySelector(".fc-scroller-liquid-absolute, .fc-daygrid .fc-scroller") : null;
+    const bodyTable = card.querySelector(".fc-daygrid-body .fc-scrollgrid-sync-table");
+    if (!scroller || !bodyTable) return;
+
+    card.classList.remove("cal-ultra-dense");
+    bodyTable.style.zoom = "";
+
+    if (window.innerWidth > 768) return;
+
+    const availH = scroller.clientHeight;
+    if (!availH || availH < 120) return;
+
+    if (bodyTable.scrollHeight > availH + 2) {
+        card.classList.add("cal-ultra-dense");
+    }
+    if (bodyTable.scrollHeight > availH + 2) {
+        const ratio = Math.max(0.72, Math.min(1, (availH - 2) / bodyTable.scrollHeight));
+        bodyTable.style.zoom = ratio.toFixed(3);
+    }
 }
 
 /**
@@ -2035,7 +2072,10 @@ function cambiarTabMovil(tabName) {
     });
 
     if (tabName === "agenda" && calendar) {
-        setTimeout(() => calendar.updateSize(), 60);
+        setTimeout(() => {
+            calendar.updateSize();
+            autoFitCalendarNoScroll();
+        }, 60);
     } else if (tabName === "resumen") {
         calcularResumen();
     }
@@ -2113,7 +2153,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         });
         window.addEventListener('resize', () => {
             actualizarEstadoBaseDatosUI();
-            if (calendar) calendar.render();
+            if (calendar) {
+                calendar.updateSize();
+                autoFitCalendarNoScroll();
+            }
         });
     });
 }

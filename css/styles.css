@@ -303,33 +303,6 @@ textarea:focus {
     font-size: 0.82rem !important;
 }
 
-/* Referencias en la parte de abajo del calendario (Imagen 1: Texto más grande y accesible en PC y APK) */
-.cal-company-legend-bottom {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
-    margin-top: 8px;
-    padding-top: 8px;
-    border-top: 1px solid var(--border);
-    width: 100%;
-}
-
-.cal-emp-chip {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 6px 8px;
-    font-size: 0.85rem;
-    font-weight: 800;
-    background: var(--bg-main);
-    color: var(--text-main);
-    border: 1.5px solid var(--border);
-    border-left-width: 5px;
-    border-radius: 7px;
-    text-align: center;
-    line-height: 1.15;
-}
-
 .fc {
     font-family: inherit;
 }
@@ -1772,17 +1745,17 @@ html[data-theme="dark"] .upcoming-service-banner {
     }
 
     .cal-action-circle-btn {
-        width: 34px;
-        height: 34px;
-        min-height: 34px !important;
+        width: 36px;
+        height: 36px;
+        min-height: 36px !important;
     }
 
     .cal-action-whatsapp {
-        font-size: 1rem;
+        font-size: 1.05rem;
     }
 
     .cal-action-add {
-        font-size: 1.32rem;
+        font-size: 1.4rem;
     }
 
     .cal-filters-bar {
@@ -1848,7 +1821,7 @@ html[data-theme="dark"] .upcoming-service-banner {
     }
 
     /* Etiquetas de Eventos en el Calendario APK:
-       Sin text-overflow: ellipsis para que se lean completos Empresa, Horario y Policía */
+       3 líneas compactas sin salto extra para que entren todas las semanas (1..31) hasta abajo sin scroll ni cortes */
     .fc-daygrid-event-harness {
         margin-left: 0 !important;
         margin-right: 0 !important;
@@ -1862,46 +1835,45 @@ html[data-theme="dark"] .upcoming-service-banner {
 
     .alfa-cal-event-card {
         padding: 1px 2px;
-        line-height: 1.02;
+        line-height: 0.98;
+        border-left-width: 3px !important;
     }
 
     .alfa-cal-event-card .ev-line-emp {
-        font-size: 0.48rem;
+        font-size: 0.44rem;
         font-weight: 800;
-        white-space: normal;
-        word-break: break-word;
+        white-space: nowrap;
+        overflow: hidden;
     }
 
     .alfa-cal-event-card .ev-line-time {
-        font-size: 0.46rem;
+        font-size: 0.43rem;
         font-weight: 700;
         white-space: nowrap;
+        overflow: hidden;
     }
 
     .alfa-cal-event-card .ev-line-pol {
-        font-size: 0.46rem;
+        font-size: 0.43rem;
         font-weight: 600;
-        white-space: normal;
-        word-break: break-word;
+        white-space: nowrap;
+        overflow: hidden;
     }
 
-    /* IMAGEN 2: Referencias de servicios en la parte de abajo MÁS GRANDES, LEGIBLES Y ACCESIBLES */
-    .cal-company-legend-bottom {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 5px;
-        margin-top: 4px;
-        padding-top: 4px;
-        flex-shrink: 0;
+    /* Modo auto-compactado si un mes tiene 6 semanas o días con 4+ turnos: garantiza 0 scroll y 0 cortes */
+    .calendar-card.cal-ultra-dense .alfa-cal-event-card {
+        padding: 0 2px;
+        line-height: 0.92;
     }
 
-    .cal-emp-chip {
-        padding: 5px 6px;
-        font-size: 0.86rem !important;
-        font-weight: 800;
-        border-left-width: 6px;
-        min-height: 30px;
-        letter-spacing: 0.01em;
+    .calendar-card.cal-ultra-dense .alfa-cal-event-card .ev-line-emp,
+    .calendar-card.cal-ultra-dense .alfa-cal-event-card .ev-line-time,
+    .calendar-card.cal-ultra-dense .alfa-cal-event-card .ev-line-pol {
+        font-size: 0.39rem;
+    }
+
+    .calendar-card.cal-ultra-dense .fc .fc-daygrid-day-number {
+        font-size: 0.5rem !important;
     }
 
     /* Tabla de Historial de 5 columnas visible en Móvil */

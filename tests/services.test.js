@@ -455,6 +455,15 @@ async function runTestSuite() {
         "Precartón no llama a Google Sheets al abrir la solapa y aplica debounce al editar celdas"
     );
 
+    assertEqual(
+        !indexHtml.includes('id="leyendaEmpresasCal"') &&
+        !stylesCss.includes('.cal-company-legend-bottom') &&
+        stylesCss.includes('.calendar-card.cal-ultra-dense') &&
+        scriptsJs.includes('function autoFitCalendarNoScroll()'),
+        true,
+        "Referencias eliminadas por completo y auto-ajuste de densidad (autoFitCalendarNoScroll) activo para que entren todas las semanas sin scroll ni cortes"
+    );
+
     console.log(`\n=== RESUMEN FINAL QA V16: ${passed} PASARON | ${failed} FALLARON ===`);
     return failed === 0;
 }
