@@ -43,6 +43,7 @@
     let _fotoTemporalDataUrl = "";
     let _modoFiltroFotosPrecarton = "mes-empresa";
     let _savedScrollYBeforeFullscreen = 0;
+    let _precartonCloudSyncTimer = null;
 
     function safeParse(key, fallback) {
         return Utils.safeParse(typeof localStorage !== 'undefined' ? localStorage : {}, key, fallback);
@@ -788,11 +789,17 @@
         if (Storage.savePrecartonRegistros) {
             Storage.savePrecartonRegistros(precartonRegistros);
         }
+        // Sincronizar a Google Sheets solo cuando se ingresa/modifica un dato (con debounce en edición rápida)
         if (CloudSync && typeof CloudSync.sincronizarPrecartonCloud === 'function') {
-            CloudSync.sincronizarPrecartonCloud(precartonRegistros);
-        }
-        if (CloudSync && typeof CloudSync.sincronizarPoliciasCloud === 'function') {
-            CloudSync.sincronizarPoliciasCloud(policias);
+            if (_precartonCloudSyncTimer) clearTimeout(_precartonCloudSyncTimer);
+            if (silent) {
+                const snapshotPrecarton = [...precartonRegistros];
+                _precartonCloudSyncTimer = setTimeout(() => {
+                    CloudSync.sincronizarPrecartonCloud(snapshotPrecarton);
+                }, 1500);
+            } else {
+                CloudSync.sincronizarPrecartonCloud(precartonRegistros);
+            }
         }
         actualizarBarraPrecartonesMes();
 
@@ -1048,7 +1055,6 @@
         if (selAnio) selAnio.value = hoy.getFullYear();
         initEmpresas();
         renderizarGaleriaFotosPrecarton();
-        CloudSync.sincronizarPoliciasCloud(policias);
         if (Object.keys(empresas).length > 0) {
             generarPlanilla();
         } else {

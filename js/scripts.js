@@ -195,6 +195,8 @@ let _servicioPendienteEliminar = null;
 const DELETED_TOMBSTONES_KEY = 'alfa_deleted_servicios_tombstones';
 const FIRST_RUN_ONBOARDING_KEY = 'alfa_first_run_onboarding_done';
 const LOCAL_TITULAR_KEY = 'alfa_usuario_titular_local';
+const CLOUD_LAST_PULL_TS_KEY = 'alfa_last_cloud_pull_ts';
+const CLOUD_PERIODIC_PULL_INTERVAL_MS = 30 * 60 * 1000; // 30 minutos entre lecturas automáticas de Sheets
 
 function buildDeletedServiceKey(fecha, policia, empresa, turno) {
     const f = String(fecha || "").split("T")[0].trim();
@@ -1788,67 +1790,153 @@ function mostrarBannerServicioProximo(alertInfo) {
     banner.classList.remove("display-none");
 }
 
-async function cargarServiciosDesdeCloud() {
+/**
+ * Determina si corresponde ejecutar una lectura automática desde Google Sheets.
+ * Trabajamos en modo Local-First: al cambiar de solapa NUNCA se consulta Google Sheets
+ * si ya se sincronizó recientemente (solo en el primer inicio vacío, de forma periódica
+ * cada 30 minutos o cuando el usuario pulsa explícitamente "Sincronizar Sheets").
+ * @param {{force?: boolean, storageOverride?: Storage, nowMs?: number, hasLocalData?: boolean}} [opts]
+ * @returns {boolean}
+ */
+function shouldAutoSyncCloudNow(opts = {}) {
+    if (opts && opts.force) return true;
+    const store = (opts && opts.storageOverride) || (typeof localStorage !== 'undefined' ? localStorage : null);
+    const now = (opts && Number.isFinite(opts.nowMs)) ? opts.nowMs : Date.now();
+    if (!store || typeof store.getItem !== 'function') return false;
+
+    const lastPullRaw = store.getItem(CLOUD_LAST_PULL_TS_KEY);
+    const lastPullMs = lastPullRaw ? Number(lastPullRaw) : 0;
+    const hasLocal = (opts && opts.hasLocalData !== undefined)
+        ? Boolean(opts.hasLocalData)
+        : (safeParse("eventos", []).length > 0 || (Storage.loadPrecartonRegistros ? Storage.loadPrecartonRegistros().length > 0 : false));
+
+    if (!lastPullMs || !Number.isFinite(lastPullMs)) {
+        return !hasLocal;
+    }
+    return (now - lastPullMs) >= CLOUD_PERIODIC_PULL_INTERVAL_MS;
+}
+
+/**
+ * Carga y renderiza instantáneamente todos los datos desde la Base de Datos Local
+ * (sin bloquear por red ni reconstruir doblemente los eventos que initCalendar() ya montó).
+ */
+function cargarDesdeBaseLocal(rebuildCalendarEvents = false) {
+    try {
+        const eventosLocales = safeParse("eventos", []);
+        const precartonLocales = Storage.loadPrecartonRegistros ? Storage.loadPrecartonRegistros() : [];
+        if (rebuildCalendarEvents && ((Array.isArray(eventosLocales) && eventosLocales.length > 0) || (Array.isArray(precartonLocales) && precartonLocales.length > 0))) {
+            procesarYMostrarServiciosCloud(Array.isArray(eventosLocales) ? eventosLocales : []);
+            return true;
+        }
+        if (calendar) {
+            filtrarCalendario();
+        }
+        actualizarTodo();
+        return (Array.isArray(eventosLocales) && eventosLocales.length > 0) || (Array.isArray(precartonLocales) && precartonLocales.length > 0);
+    } catch (e) {
+        console.error("Error leyendo base local:", e);
+        actualizarTodo();
+        return false;
+    }
+}
+
+async function cargarServiciosDesdeCloud(opts = {}) {
+    const forceSync = Boolean(opts && opts.force);
     const hasPersonalCloud = CloudSync && typeof CloudSync.hasLinkedPersonalCloudAccount === 'function'
         ? CloudSync.hasLinkedPersonalCloudAccount()
         : false;
 
-    if (hasPersonalCloud) {
-        mostrarNotificacion("Sincronizando con tu planilla personal en Google Sheets...", "var(--primary)");
-        try {
-            await CloudSync.flushOutboxCloud();
-            // Sincronizar también solapa PRECARTON desde la nube si existe en la hoja del usuario
-            if (typeof CloudSync.obtenerPrecartonCloud === 'function') {
-                const remotePrecarton = await CloudSync.obtenerPrecartonCloud();
-                if (Array.isArray(remotePrecarton) && remotePrecarton.length > 0) {
-                    const localPrecarton = Storage.loadPrecartonRegistros ? Storage.loadPrecartonRegistros() : [];
-                    const mergedMap = new Map();
-                    [...remotePrecarton, ...localPrecarton].forEach(r => {
-                        if (!r || !r.fecha || !r.policia || !r.empresa) return;
-                        const normTurno = Utils.normalizeTurnoValue ? Utils.normalizeTurnoValue(r.turno || r.Turno || "") : String(r.turno || "").trim();
-                        const normFecha = String(r.fecha).split("T")[0].trim();
-                        const normEmp = String(r.empresa).trim();
-                        const normPol = String(r.policia).trim();
-                        const k = `${normFecha}_${normEmp.toUpperCase()}_${normPol.toUpperCase()}_${normTurno}`;
-                        if (!mergedMap.has(k)) {
-                            mergedMap.set(k, {
-                                dia: r.dia || "",
-                                fecha: normFecha,
-                                empresa: normEmp,
-                                policia: normPol,
-                                turno: normTurno
-                            });
-                        }
-                    });
-                    if (Storage.savePrecartonRegistros) {
-                        Storage.savePrecartonRegistros(Array.from(mergedMap.values()));
-                    }
-                }
-            }
-            const data = await CloudSync.obtenerServiciosCloud();
-            if (data && Array.isArray(data) && data.length > 0) {
-                procesarYMostrarServiciosCloud(data);
-                mostrarNotificacion("Servicios sincronizados desde tu Google Sheets", "var(--secondary)");
-                return;
-            }
-        } catch (err) {
-            console.warn("Aviso consultando Google Sheets:", err);
+    // 1. Renderizado instantáneo desde Base Local (0ms de demora al cambiar de solapa)
+    if (!forceSync) {
+        cargarDesdeBaseLocal();
+    }
+
+    if (!hasPersonalCloud) {
+        if (forceSync) {
+            cargarDesdeBaseLocal();
+            mostrarNotificacion("Modo Local activo (vincule Gmail en Config. para sincronizar con Sheets)", "var(--warning)");
         }
+        return { syncedFromCloud: false, reason: "local-only" };
+    }
+
+    // 2. Vaciar cola Outbox en segundo plano solo si quedaron envíos pendientes offline
+    if (Database && typeof Database.getDatabaseStatus === 'function') {
+        const dbStat = Database.getDatabaseStatus();
+        if (dbStat && dbStat.pendingOutboxCount > 0 && CloudSync.flushOutboxCloud) {
+            CloudSync.flushOutboxCloud().then(() => actualizarEstadoBaseDatosUI()).catch(() => {});
+        }
+    }
+
+    // 3. Respetar modo Local-First: NO volver a leer Google Sheets al cambiar de solapa
+    if (!shouldAutoSyncCloudNow({ force: forceSync })) {
+        return { syncedFromCloud: false, reason: "local-cache-fresh" };
+    }
+
+    if (forceSync) {
+        mostrarNotificacion("Sincronizando con tu planilla personal en Google Sheets...", "var(--primary)");
     }
 
     try {
-        let eventosLocales = safeParse("eventos", []);
-        const precartonLocales = Storage.loadPrecartonRegistros ? Storage.loadPrecartonRegistros() : [];
-        if ((Array.isArray(eventosLocales) && eventosLocales.length > 0) || (Array.isArray(precartonLocales) && precartonLocales.length > 0)) {
-            procesarYMostrarServiciosCloud(Array.isArray(eventosLocales) ? eventosLocales : []);
-            return;
-        }
-    } catch (e) {
-        console.error("Error leyendo base local:", e);
-    }
+        await CloudSync.flushOutboxCloud();
+        // Ejecutar ambas lecturas en paralelo para reducir a la mitad el tiempo cuando sí corresponde sincronizar
+        const [remotePrecarton, data] = await Promise.all([
+            typeof CloudSync.obtenerPrecartonCloud === 'function' ? CloudSync.obtenerPrecartonCloud() : Promise.resolve(null),
+            CloudSync.obtenerServiciosCloud()
+        ]);
 
-    // Arranque limpio desde cero: actualizar KPIs, gráficos y tabla en 0
-    actualizarTodo();
+        if (typeof localStorage !== 'undefined') {
+            try { localStorage.setItem(CLOUD_LAST_PULL_TS_KEY, String(Date.now())); } catch (_) {}
+        }
+
+        let updatedSomething = false;
+        if (Array.isArray(remotePrecarton) && remotePrecarton.length > 0) {
+            const localPrecarton = Storage.loadPrecartonRegistros ? Storage.loadPrecartonRegistros() : [];
+            const mergedMap = new Map();
+            [...remotePrecarton, ...localPrecarton].forEach(r => {
+                if (!r || !r.fecha || !r.policia || !r.empresa) return;
+                const normTurno = Utils.normalizeTurnoValue ? Utils.normalizeTurnoValue(r.turno || r.Turno || "") : String(r.turno || "").trim();
+                const normFecha = String(r.fecha).split("T")[0].trim();
+                const normEmp = String(r.empresa).trim();
+                const normPol = String(r.policia).trim();
+                const k = `${normFecha}_${normEmp.toUpperCase()}_${normPol.toUpperCase()}_${normTurno}`;
+                if (!mergedMap.has(k)) {
+                    mergedMap.set(k, {
+                        dia: r.dia || "",
+                        fecha: normFecha,
+                        empresa: normEmp,
+                        policia: normPol,
+                        turno: normTurno
+                    });
+                }
+            });
+            if (Storage.savePrecartonRegistros) {
+                Storage.savePrecartonRegistros(Array.from(mergedMap.values()));
+            }
+            updatedSomething = true;
+        }
+
+        if (data && Array.isArray(data) && data.length > 0) {
+            procesarYMostrarServiciosCloud(data);
+            updatedSomething = true;
+        } else if (updatedSomething) {
+            cargarDesdeBaseLocal(true);
+        }
+
+        if (forceSync) {
+            mostrarNotificacion(
+                updatedSomething ? "Servicios sincronizados desde tu Google Sheets" : "Base local actualizada al día",
+                "var(--secondary)"
+            );
+        }
+        return { syncedFromCloud: true, updatedSomething };
+    } catch (err) {
+        console.warn("Aviso consultando Google Sheets:", err);
+        if (forceSync) {
+            cargarDesdeBaseLocal();
+            mostrarNotificacion("Usando Base Local (sin conexión con Sheets)", "var(--warning)");
+        }
+        return { syncedFromCloud: false, reason: "network-error" };
+    }
 }
 
 function procesarYMostrarServiciosCloud(serviciosList) {
@@ -2050,6 +2138,10 @@ if (typeof module !== 'undefined' && module.exports) {
         shouldShowFirstRunOnboarding,
         mostrarCartelPrimerInicioSiCorresponde,
         irAConfiguracionPrimerInicio,
+        shouldAutoSyncCloudNow,
+        cargarDesdeBaseLocal,
+        CLOUD_LAST_PULL_TS_KEY,
+        CLOUD_PERIODIC_PULL_INTERVAL_MS,
         FIRST_RUN_ONBOARDING_KEY,
         LOCAL_TITULAR_KEY,
         eliminarServicioDeListaYCalendario,

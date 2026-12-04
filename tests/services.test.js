@@ -426,6 +426,35 @@ async function runTestSuite() {
         "buildPrecartonCalendarEvents deduplica el turno nocturno 23-07 evitando que aparezca repetido como 2026-07hs y 23-07hs"
     );
 
+    // 15. Navegación Local-First instantánea entre solapas (sin consultar Google Sheets en cada cambio de solapa)
+    const nowDemo = 1796410000000;
+    const mockSyncStore = {
+        _d: { [Scripts.CLOUD_LAST_PULL_TS_KEY]: String(nowDemo - 5 * 60 * 1000) },
+        getItem(k) { return this._d[k] || null; }
+    };
+    assertEqual(
+        Scripts.shouldAutoSyncCloudNow({ force: false, storageOverride: mockSyncStore, nowMs: nowDemo, hasLocalData: true }),
+        false,
+        "Local-First: al cambiar de solapa con datos locales recientes (< 30 min) NO consulta Google Sheets"
+    );
+    assertEqual(
+        Scripts.shouldAutoSyncCloudNow({ force: false, storageOverride: mockSyncStore, nowMs: nowDemo + Scripts.CLOUD_PERIODIC_PULL_INTERVAL_MS, hasLocalData: true }),
+        true,
+        "Local-First: vencido el intervalo periódico (30 min) habilita la actualización automática desde Google Sheets"
+    );
+    assertEqual(
+        Scripts.shouldAutoSyncCloudNow({ force: true, storageOverride: mockSyncStore, nowMs: nowDemo, hasLocalData: true }),
+        true,
+        "Local-First: la sincronización manual (force: true) siempre permite consultar Google Sheets al instante"
+    );
+    const precartonJsCode = fs.readFileSync(path.resolve(__dirname, '../js/precarton.js'), 'utf8');
+    assertEqual(
+        !precartonJsCode.includes('CloudSync.sincronizarPoliciasCloud(policias);') &&
+        precartonJsCode.includes('_precartonCloudSyncTimer'),
+        true,
+        "Precartón no llama a Google Sheets al abrir la solapa y aplica debounce al editar celdas"
+    );
+
     console.log(`\n=== RESUMEN FINAL QA V16: ${passed} PASARON | ${failed} FALLARON ===`);
     return failed === 0;
 }

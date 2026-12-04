@@ -12,9 +12,9 @@
     return {
     "appName": "Alfas",
     "appVersion": "2.2.0",
-    "gitRevision": 41,
-    "gitCommit": "3a1ba5b",
+    "gitRevision": 42,
+    "gitCommit": "b764350",
     "gitDate": "2026-12-04",
-    "displayVersion": "v2.2.0 • Git Rev. #41 (3a1ba5b) — 2026-12-04"
+    "displayVersion": "v2.2.0 • Git Rev. #42 (b764350) — 2026-12-04"
 };
 }));
