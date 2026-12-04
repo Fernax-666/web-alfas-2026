@@ -1976,6 +1976,12 @@ html[data-theme="dark"] .upcoming-service-banner {
     }
 
     /* El calendario ocupa el 100% del alto disponible hasta la barra inferior sin generar scroll */
+    .fc .fc-daygrid-day {
+        touch-action: manipulation;
+        cursor: pointer;
+        -webkit-tap-highlight-color: rgba(37, 99, 235, 0.14);
+    }
+
     .fc .fc-daygrid-day-frame {
         height: 100% !important;
         min-height: 0 !important;
@@ -2035,6 +2041,21 @@ html[data-theme="dark"] .upcoming-service-banner {
 
     .calendar-card.cal-ultra-dense .fc .fc-daygrid-day-number {
         font-size: 0.5rem !important;
+    }
+
+    .calendar-card.cal-micro-dense .alfa-cal-event-card {
+        padding: 0 1px;
+        line-height: 0.88;
+    }
+
+    .calendar-card.cal-micro-dense .alfa-cal-event-card .ev-line-emp,
+    .calendar-card.cal-micro-dense .alfa-cal-event-card .ev-line-time,
+    .calendar-card.cal-micro-dense .alfa-cal-event-card .ev-line-pol {
+        font-size: 0.35rem;
+    }
+
+    .calendar-card.cal-micro-dense .fc .fc-daygrid-day-number {
+        font-size: 0.46rem !important;
     }
 
     /* Tabla de Historial de 5 columnas visible en Móvil */

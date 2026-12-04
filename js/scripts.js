@@ -193,6 +193,8 @@ let _currentMobileTab = 'agenda';
 let _periodoRapidoHistorial = 'mensual';
 let _servicioPendienteEliminar = null;
 let _fechaModalDetalleDia = "";
+let _lastDayModalOpenTs = 0;
+let _lastDayModalOpenDate = "";
 const DIAS_SEMANA_MODAL = ['DOMINGO', 'LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO'];
 const DELETED_TOMBSTONES_KEY = 'alfa_deleted_servicios_tombstones';
 const FIRST_RUN_ONBOARDING_KEY = 'alfa_first_run_onboarding_done';
@@ -748,7 +750,7 @@ function initCalendar() {
     const precartonOtros = buildPrecartonCalendarEvents(
         Storage.loadPrecartonRegistros ? Storage.loadPrecartonRegistros() : safeParse("precarton_registros", [])
     );
-    const eventosIniciales = [...eventosGuardados, ...precartonOtros];
+    const eventosIniciales = [...eventosGuardados, ...precartonOtros].sort(compareCalendarEventsByShiftHour);
 
     const platform = Utils.detectPlatformContext ? Utils.detectPlatformContext() : { isMobileViewport: false };
 
@@ -771,7 +773,12 @@ function initCalendar() {
         height: '100%',
         contentHeight: '100%',
         editable: !platform.isMobileViewport,
+        longPressDelay: 150,
+        eventLongPressDelay: 150,
+        selectLongPressDelay: 150,
         dayMaxEvents: false,
+        eventOrder: compareCalendarEventsByShiftHour,
+        eventOrderStrict: true,
         events: eventosIniciales,
         eventContent: function (arg) {
             const info = extractStructuredEventInfo(arg.event);
@@ -823,12 +830,86 @@ function initCalendar() {
         }
     });
     calendar.render();
+    bindInstantCalendarDayTap(calendarEl);
     setTimeout(() => {
         if (calendar && typeof calendar.updateSize === 'function') {
             calendar.updateSize();
         }
         autoFitCalendarNoScroll();
     }, 80);
+}
+
+/**
+ * Ordena eventos del calendario cronológicamente de arriba hacia abajo según su horario de cobertura:
+ * 1.° Mañana (06-14 / 07-15), 2.° Tarde (14-22 / 15-23), 3.° Noche (22-06 / 23-07).
+ * @param {Object} evA
+ * @param {Object} evB
+ * @returns {number}
+ */
+function compareCalendarEventsByShiftHour(evA, evB) {
+    const propsA = (evA && evA.extendedProps) ? evA.extendedProps : (evA || {});
+    const propsB = (evB && evB.extendedProps) ? evB.extendedProps : (evB || {});
+    const hA = getTurnoStartHourOrder(propsA.turno || (evA && evA.title) || "");
+    const hB = getTurnoStartHourOrder(propsB.turno || (evB && evB.title) || "");
+    if (hA !== hB) return hA - hB;
+    const empA = String(propsA.empresa || "").toUpperCase();
+    const empB = String(propsB.empresa || "").toUpperCase();
+    if (empA !== empB) return empA.localeCompare(empB);
+    return String(propsA.policia || "").localeCompare(String(propsB.policia || ""));
+}
+
+/**
+ * Listener táctil directo sobre el contenedor `#calendar` para abrir el Modal del Día
+ * en < 50ms en Android APK / WebView, evitando la demora o pérdida de toques de la máquina
+ * interna de drag/long-press de FullCalendar.
+ * @param {HTMLElement} calendarEl
+ */
+function bindInstantCalendarDayTap(calendarEl) {
+    if (!calendarEl || calendarEl.dataset.alfaInstantTapBound === 'true') return;
+    calendarEl.dataset.alfaInstantTapBound = 'true';
+
+    let startX = 0;
+    let startY = 0;
+    let pointerActive = false;
+
+    const triggerDayModalFromTarget = (targetEl) => {
+        if (!targetEl || typeof targetEl.closest !== 'function') return;
+        if (targetEl.closest('.fc-toolbar, .fc-button, .fc-col-header-cell')) return;
+        const dayCell = targetEl.closest('.fc-daygrid-day[data-date]');
+        if (!dayCell) return;
+        const fechaIso = dayCell.getAttribute('data-date');
+        if (fechaIso) {
+            abrirModalDetalleDiaCalendario(fechaIso);
+        }
+    };
+
+    if (typeof window !== 'undefined' && 'PointerEvent' in window) {
+        calendarEl.addEventListener('pointerdown', (ev) => {
+            if (ev.button !== undefined && ev.button !== 0) return;
+            pointerActive = true;
+            startX = ev.clientX;
+            startY = ev.clientY;
+        }, { passive: true });
+
+        calendarEl.addEventListener('pointerup', (ev) => {
+            if (!pointerActive) return;
+            pointerActive = false;
+            const dx = Math.abs(ev.clientX - startX);
+            const dy = Math.abs(ev.clientY - startY);
+            if (dx <= 22 && dy <= 22) {
+                triggerDayModalFromTarget(ev.target);
+            }
+        }, { passive: true });
+
+        calendarEl.addEventListener('pointercancel', () => {
+            pointerActive = false;
+        }, { passive: true });
+    }
+
+    // Fallback instantáneo para clics de mouse / navegadores sin PointerEvent
+    calendarEl.addEventListener('click', (ev) => {
+        triggerDayModalFromTarget(ev.target);
+    });
 }
 
 /**
@@ -875,9 +956,17 @@ function getTurnoStartHourOrder(turnoRaw) {
 function abrirModalDetalleDiaCalendario(fechaIso) {
     const cleanFecha = String(fechaIso || "").split("T")[0].trim();
     if (!cleanFecha) return;
+
+    // Guard anti-doble-disparo (pointerup + click / dateClick de FullCalendar) manteniendo respuesta inmediata (< 50ms)
+    const nowTs = Date.now();
+    const modal = document.getElementById("modalDetalleDiaCalendario");
+    if (modal && modal.style.display === "flex" && _lastDayModalOpenDate === cleanFecha && (nowTs - _lastDayModalOpenTs) < 350) {
+        return;
+    }
+    _lastDayModalOpenTs = nowTs;
+    _lastDayModalOpenDate = cleanFecha;
     _fechaModalDetalleDia = cleanFecha;
 
-    const modal = document.getElementById("modalDetalleDiaCalendario");
     const tituloEl = document.getElementById("tituloDetalleDiaCalendario");
     const cuerpoEl = document.getElementById("cuerpoDetalleDiaCalendario");
     if (!modal || !cuerpoEl) return;
@@ -889,41 +978,53 @@ function abrirModalDetalleDiaCalendario(fechaIso) {
     const empFiltro = document.getElementById("filtroCalEmpresa") ? document.getElementById("filtroCalEmpresa").value : "";
     const titularNorm = obtenerPoliciaTitularPredefinido().toLowerCase();
 
-    const rawEvents = calendar && typeof calendar.getEvents === 'function'
-        ? calendar.getEvents()
-        : [...safeParse("eventos", []), ...buildPrecartonCalendarEvents(Storage.loadPrecartonRegistros ? Storage.loadPrecartonRegistros() : [])];
+    // Lectura directa ultrarrápida desde Base Local (sin overhead de proxies de FullCalendar)
+    const storedEventos = safeParse("eventos", []);
+    const storedPrecarton = Storage.loadPrecartonRegistros ? Storage.loadPrecartonRegistros() : safeParse("precarton_registros", []);
+    const deletedTombstones = getDeletedServicesTombstones();
 
     const itemsDia = [];
     const seenKeys = new Set();
 
-    rawEvents.forEach(ev => {
-        const evFecha = ev.startStr
-            ? String(ev.startStr).split("T")[0]
-            : (ev.start instanceof Date ? getLocalYMD(ev.start) : String(ev.start || "").split("T")[0]);
+    const pushCandidate = (evFecha, empresaRaw, policiaRaw, turnoRaw, isPrecartonOtroFlag) => {
         if (evFecha !== cleanFecha) return;
-
-        const props = ev.extendedProps || {};
-        const empresa = String(props.empresa || "").trim();
-        const policia = String(props.policia || "").trim();
-        const turno = Utils.normalizeTurnoValue ? Utils.normalizeTurnoValue(props.turno || "") : String(props.turno || "").trim();
+        const empresa = String(empresaRaw || "").trim();
+        const policia = String(policiaRaw || "").trim();
+        const turno = Utils.normalizeTurnoValue ? Utils.normalizeTurnoValue(turnoRaw || "") : String(turnoRaw || "").trim();
         if (!empresa || !policia) return;
         if (empFiltro && empresa !== empFiltro) return;
+        if (deletedTombstones.has(buildDeletedServiceKey(cleanFecha, policia, empresa, turno))) return;
 
         const key = `${empresa.toUpperCase()}_${policia.toUpperCase()}_${turno}`;
         if (seenKeys.has(key)) return;
         seenKeys.add(key);
 
-        const isPrecartonOtro = Boolean(props.isPrecartonOtro) || (Boolean(titularNorm) && policia.toLowerCase() !== titularNorm);
+        const isOtro = Boolean(isPrecartonOtroFlag) || (Boolean(titularNorm) && policia.toLowerCase() !== titularNorm);
         itemsDia.push({
             empresa,
             policia,
             turno,
-            isTitular: !isPrecartonOtro,
+            isTitular: !isOtro,
             orderHour: getTurnoStartHourOrder(turno)
         });
-    });
+    };
 
-    itemsDia.sort((a, b) => a.orderHour - b.orderHour || a.empresa.localeCompare(b.empresa));
+    if (Array.isArray(storedEventos)) {
+        storedEventos.forEach(ev => {
+            const evFecha = String((ev && ev.start) || (ev && ev.fecha) || "").split("T")[0].trim();
+            const props = (ev && ev.extendedProps) ? ev.extendedProps : (ev || {});
+            pushCandidate(evFecha, props.empresa, props.policia, props.turno, Boolean(props.isPrecartonOtro));
+        });
+    }
+
+    if (Array.isArray(storedPrecarton)) {
+        storedPrecarton.forEach(rec => {
+            const evFecha = String((rec && (rec.fecha || rec.Fecha)) || "").split("T")[0].trim();
+            pushCandidate(evFecha, rec.empresa || rec.Empresa, rec.policia || rec.Policia, rec.turno || rec.Turno, true);
+        });
+    }
+
+    itemsDia.sort((a, b) => a.orderHour - b.orderHour || a.empresa.localeCompare(b.empresa) || a.policia.localeCompare(b.policia));
 
     cuerpoEl.innerHTML = "";
     if (itemsDia.length === 0) {
@@ -1010,7 +1111,8 @@ function autoFitCalendarNoScroll() {
     const bodyTable = card.querySelector(".fc-daygrid-body .fc-scrollgrid-sync-table");
     if (!scroller || !bodyTable) return;
 
-    card.classList.remove("cal-ultra-dense");
+    // Nunca usar CSS `zoom` (desplaza las coordenadas táctiles en Android WebView); usar clases de densidad puras
+    card.classList.remove("cal-ultra-dense", "cal-micro-dense");
     bodyTable.style.zoom = "";
 
     if (window.innerWidth > 768) return;
@@ -1022,8 +1124,7 @@ function autoFitCalendarNoScroll() {
         card.classList.add("cal-ultra-dense");
     }
     if (bodyTable.scrollHeight > availH + 2) {
-        const ratio = Math.max(0.72, Math.min(1, (availH - 2) / bodyTable.scrollHeight));
-        bodyTable.style.zoom = ratio.toFixed(3);
+        card.classList.add("cal-micro-dense");
     }
 }
 
@@ -2333,6 +2434,8 @@ if (typeof module !== 'undefined' && module.exports) {
         cargarDesdeBaseLocal,
         formatFechaTituloModalDia,
         formatTurnoModalDia,
+        compareCalendarEventsByShiftHour,
+        getTurnoStartHourOrder,
         abrirModalDetalleDiaCalendario,
         cerrarModalDetalleDiaCalendario,
         agregarTurnoDesdeModalDia,

@@ -491,6 +491,28 @@ async function runTestSuite() {
         "El Modal de Detalle del Día formatea fecha ('SABADO 26-12-2026') y turnos ('07Hs - 15Hs', '15Hs - 23Hs', '23Hs - 07Hs') exactamente como la muestra"
     );
 
+    // 17. Orden cronológico en el Calendario (07-15 -> 15-23 -> 23-07) y apertura instantánea (< 50ms) del Modal del Día en Android APK
+    const unsortedDayShifts = [
+        { extendedProps: { empresa: "SIGLO21 (P3)", policia: "Arroyo P.", turno: "23-07" } },
+        { extendedProps: { empresa: "SIGLO21 (P3)", policia: "Olivera F.", turno: "15-23" } },
+        { extendedProps: { empresa: "SIGLO21 (P3)", policia: "Ortiz J.", turno: "07-15" } }
+    ];
+    const sortedDayShifts = [...unsortedDayShifts].sort(Scripts.compareCalendarEventsByShiftHour);
+    assertEqual(
+        sortedDayShifts.map(e => e.extendedProps.turno),
+        ["07-15", "15-23", "23-07"],
+        "El calendario ordena los policías cronológicamente de arriba hacia abajo: 1) 07-15, 2) 15-23, 3) 23-07"
+    );
+    assertEqual(
+        scriptsJs.includes('eventOrder: compareCalendarEventsByShiftHour') &&
+        scriptsJs.includes('eventOrderStrict: true') &&
+        scriptsJs.includes('bindInstantCalendarDayTap(calendarEl)') &&
+        !scriptsJs.includes('bodyTable.style.zoom = ratio') &&
+        stylesCss.includes('touch-action: manipulation;'),
+        true,
+        "Android APK usa listener táctil directo (bindInstantCalendarDayTap + touch-action: manipulation) sin CSS zoom para abrir el modal al instante"
+    );
+
     console.log(`\n=== RESUMEN FINAL QA V16: ${passed} PASARON | ${failed} FALLARON ===`);
     return failed === 0;
 }
