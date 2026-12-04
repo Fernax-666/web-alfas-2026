@@ -564,6 +564,57 @@ async function runTestSuite() {
         "Precartón usa DocumentFragment + jsPDF lazy; el motor de notificaciones ejecuta flushOutbox, fetchCloudPrecarton y appStateChange en segundo plano"
     );
 
+    // 19. Desacople de Historial/Gráficos respecto a FullCalendar, lazy load de Agenda y batchRendering en APK
+    assertEqual(
+        !indexHtml.includes('<script src="js/vendor/fullcalendar.min.js"></script>') &&
+        !indexHtml.includes('<script src="js/vendor/fullcalendar-es.min.js"></script>') &&
+        scriptsJs.includes('async function ensureCalendarInitialized()'),
+        true,
+        "index.html difiere la carga síncrona de FullCalendar hasta abrir Agenda mediante ensureCalendarInitialized()"
+    );
+    const bodyFiltrar = scriptsJs.slice(
+        scriptsJs.indexOf('function filtrarCalendario()'),
+        scriptsJs.indexOf('function actualizarEstadoBaseDatosUI()')
+    );
+    const bodyTabla = scriptsJs.slice(
+        scriptsJs.indexOf('function actualizarTabla()'),
+        scriptsJs.indexOf('function aplicarPeriodoRapidoHistorial(')
+    );
+    const bodyKpis = scriptsJs.slice(
+        scriptsJs.indexOf('function actualizarKPIsRapidosAgenda()'),
+        scriptsJs.indexOf('async function ensureChartsAndRenderResumen()')
+    );
+    const bodyResumen = scriptsJs.slice(
+        scriptsJs.indexOf('function calcularResumen()'),
+        scriptsJs.indexOf('function filtrarCalendario()')
+    );
+    assertEqual(
+        bodyFiltrar.includes('calendar.batchRendering') &&
+        bodyFiltrar.includes("(ev.display || 'auto') !== nextDisplay") &&
+        bodyTabla.includes('getLocalOwnEventos()') &&
+        !bodyTabla.includes('if (!tbody || !calendar)') &&
+        bodyKpis.includes('getLocalOwnEventos()') &&
+        !bodyKpis.includes('if (!calendar) return') &&
+        bodyResumen.includes('getLocalOwnEventos()') &&
+        !bodyResumen.includes('if (!calendar) return'),
+        true,
+        "filtrarCalendario usa batchRendering con diff check; Historial, KPIs y Gráficos leen getLocalOwnEventos() sin esperar a FullCalendar"
+    );
+    assertEqual(
+        Scripts.shouldEventBeVisibleInCalendar({ policia: "Olivera Fernando", empresa: "SIGLO21 (P3)" }, "Olivera Fernando", "", true) === true &&
+        Scripts.shouldEventBeVisibleInCalendar({ policia: "Bracamonte Jonathan", empresa: "SIGLO21 (P3)", isPrecartonOtro: true }, "Olivera Fernando", "", true) === true &&
+        Scripts.shouldEventBeVisibleInCalendar({ policia: "Bracamonte Jonathan", empresa: "PALADINI", isPrecartonOtro: true }, "Olivera Fernando", "SIGLO21 (P3)", true) === false &&
+        Scripts.shouldEventBeVisibleInCalendar({ policia: "Bracamonte Jonathan", empresa: "SIGLO21 (P3)", isPrecartonOtro: false }, "Olivera Fernando", "", true) === false,
+        true,
+        "shouldEventBeVisibleInCalendar mantiene visibles los turnos del titular y los grises de Precartón bajo los filtros activos"
+    );
+    assertEqual(
+        swJsCode.includes("CACHE_NAME = 'alfas-caminera-v50'") &&
+        swJsCode.includes('{ ignoreSearch: true }'),
+        true,
+        "sw.js usa CACHE_NAME v50 y caches.match con ignoreSearch: true para index.html?tab=historial"
+    );
+
     console.log(`\n=== RESUMEN FINAL QA V16: ${passed} PASARON | ${failed} FALLARON ===`);
     return failed === 0;
 }

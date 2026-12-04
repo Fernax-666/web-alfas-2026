@@ -189,6 +189,8 @@ let graficoMensualInstance = null;
 let graficoAnualInstance = null;
 let graficoAnualHorizontalInstance = null;
 let calendar = null;
+let _calendarInitPromise = null;
+let _autoFitCalendarTimer = null;
 let _currentMobileTab = 'agenda';
 let _resumenDirty = true;
 let _historialDirty = true;
@@ -587,7 +589,9 @@ function inicializarSelects() {
         }
         if (cPol && Array.from(cPol.options).some(o => o.value === titular)) {
             cPol.value = titular;
-            filtrarCalendario();
+            if (calendar) {
+                filtrarCalendario();
+            }
         }
     }
 
@@ -736,11 +740,116 @@ function buildPrecartonCalendarEvents(precartonList) {
     return out;
 }
 
+function parseLocalDateYMD(rawStart) {
+    if (rawStart instanceof Date) {
+        return isNaN(rawStart.getTime()) ? null : rawStart;
+    }
+    const clean = String(rawStart || "").split("T")[0].trim();
+    const match = clean.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (match) {
+        return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 0, 0, 0, 0);
+    }
+    const parsed = new Date(String(rawStart || ""));
+    return isNaN(parsed.getTime()) ? null : parsed;
+}
+
+/**
+ * Lee directamente los servicios propios desde la Base Local (`eventos`) sin requerir
+ * que FullCalendar esté instanciado en memoria (0 ms al abrir Historial o Gráficos).
+ * @returns {Array<{title: string, start: Date, startStr: string, backgroundColor: string, extendedProps: Object}>}
+ */
+function getLocalOwnEventos() {
+    const stored = safeParse("eventos", []);
+    if (!Array.isArray(stored)) return [];
+    const out = [];
+    stored.forEach(ev => {
+        if (!ev || typeof ev !== 'object') return;
+        const props = (ev.extendedProps && typeof ev.extendedProps === 'object') ? ev.extendedProps : ev;
+        if (props.isPrecartonOtro) return;
+        const rawStart = ev.start || ev.startStr || props.fecha || "";
+        const startDate = parseLocalDateYMD(rawStart);
+        if (!startDate) return;
+        out.push({
+            title: ev.title || `${props.policia || ""}\n${props.empresa || ""} (${formatearTurno(props.turno || "")})`,
+            start: startDate,
+            startStr: getLocalYMD(startDate),
+            backgroundColor: ev.backgroundColor || '',
+            extendedProps: props
+        });
+    });
+    return out;
+}
+
+function getCalendarFilterContext() {
+    const filtroPolEl = typeof document !== 'undefined' ? document.getElementById("filtroCalPolicia") : null;
+    const filtroEmpEl = typeof document !== 'undefined' ? document.getElementById("filtroCalEmpresa") : null;
+    const polVal = (filtroPolEl ? filtroPolEl.value : "").trim();
+    const empVal = (filtroEmpEl ? filtroEmpEl.value : "").trim();
+    const titular = obtenerPoliciaTitularPredefinido().trim();
+    const filtrandoPorTitular = Boolean(polVal && titular && polVal.toLowerCase() === titular.toLowerCase());
+    return { polVal, empVal, filtrandoPorTitular };
+}
+
+/**
+ * Evalúa si un evento del calendario debe mostrarse según los filtros activos de policía y empresa.
+ * @param {Object} props
+ * @param {string} polVal
+ * @param {string} empVal
+ * @param {boolean} filtrandoPorTitular
+ * @returns {boolean}
+ */
+function shouldEventBeVisibleInCalendar(props, polVal, empVal, filtrandoPorTitular) {
+    const p = props || {};
+    const policia = String(p.policia || "").trim();
+    const empresa = String(p.empresa || "").trim();
+    const isPrecartonOtro = Boolean(p.isPrecartonOtro);
+    const matchPol = !polVal || policia === polVal || (isPrecartonOtro && Boolean(filtrandoPorTitular));
+    const matchEmp = !empVal || empresa === empVal;
+    return matchPol && matchEmp;
+}
+
+function scheduleAutoFitCalendarNoScroll(delayMs = 45) {
+    if (typeof window !== 'undefined' && window.innerWidth <= 768 && _currentMobileTab !== 'agenda') {
+        return;
+    }
+    if (_autoFitCalendarTimer) {
+        clearTimeout(_autoFitCalendarTimer);
+    }
+    _autoFitCalendarTimer = setTimeout(() => {
+        _autoFitCalendarTimer = null;
+        autoFitCalendarNoScroll();
+    }, delayMs);
+}
+
+/**
+ * Carga FullCalendar local bajo demanda e inicializa el calendario una sola vez cuando se necesita.
+ * Evita bloquear el renderizado de Historial y Gráficos al navegar desde Precartón o Config.
+ * @returns {Promise<Object|null>}
+ */
+async function ensureCalendarInitialized() {
+    if (calendar) return calendar;
+    if (_calendarInitPromise) return _calendarInitPromise;
+
+    _calendarInitPromise = (async () => {
+        if (typeof FullCalendar === 'undefined' && Utils.loadScriptOnce) {
+            await Utils.loadScriptOnce('js/vendor/fullcalendar.min.js');
+            await Utils.loadScriptOnce('js/vendor/fullcalendar-es.min.js');
+        }
+        initCalendar();
+        return calendar;
+    })().finally(() => {
+        _calendarInitPromise = null;
+    });
+
+    return _calendarInitPromise;
+}
+
 /**
  * Inicializa FullCalendar asegurando que en móvil y PC se visualicen completos Empresa, Horario y Policía.
  * Carga siempre tanto los servicios del titular como los registros de PRECARTON en gris claro.
  */
 function initCalendar() {
+    if (calendar) return;
     const calendarEl = document.getElementById("calendar");
     if (!calendarEl || typeof FullCalendar === 'undefined') return;
 
@@ -752,7 +861,13 @@ function initCalendar() {
     const precartonOtros = buildPrecartonCalendarEvents(
         Storage.loadPrecartonRegistros ? Storage.loadPrecartonRegistros() : safeParse("precarton_registros", [])
     );
-    const eventosIniciales = [...eventosGuardados, ...precartonOtros].sort(compareCalendarEventsByShiftHour);
+    const { polVal, empVal, filtrandoPorTitular } = getCalendarFilterContext();
+    const eventosIniciales = [...eventosGuardados, ...precartonOtros]
+        .sort(compareCalendarEventsByShiftHour)
+        .map(ev => ({
+            ...ev,
+            display: shouldEventBeVisibleInCalendar(ev.extendedProps, polVal, empVal, filtrandoPorTitular) ? 'auto' : 'none'
+        }));
 
     const platform = Utils.detectPlatformContext ? Utils.detectPlatformContext() : { isMobileViewport: false };
 
@@ -825,10 +940,10 @@ function initCalendar() {
             abrirModalDetalleDiaCalendario(fecha);
         },
         datesSet: function () {
-            setTimeout(() => autoFitCalendarNoScroll(), 40);
+            scheduleAutoFitCalendarNoScroll(45);
         },
         eventsSet: function () {
-            setTimeout(() => autoFitCalendarNoScroll(), 40);
+            scheduleAutoFitCalendarNoScroll(45);
         }
     });
     calendar.render();
@@ -837,8 +952,8 @@ function initCalendar() {
         if (calendar && typeof calendar.updateSize === 'function') {
             calendar.updateSize();
         }
-        autoFitCalendarNoScroll();
-    }, 80);
+        scheduleAutoFitCalendarNoScroll(20);
+    }, 60);
 }
 
 /**
@@ -1108,7 +1223,7 @@ function agregarTurnoDesdeModalDia() {
 function autoFitCalendarNoScroll() {
     if (typeof document === 'undefined' || typeof window === 'undefined') return;
     const card = document.getElementById("zonaCapturaCalendario");
-    if (!card) return;
+    if (!card || card.offsetParent === null) return;
     const scroller = card.querySelector(".fc-daygrid-body") ? card.querySelector(".fc-scroller-liquid-absolute, .fc-daygrid .fc-scroller") : null;
     const bodyTable = card.querySelector(".fc-daygrid-body .fc-scrollgrid-sync-table");
     if (!scroller || !bodyTable) return;
@@ -1180,7 +1295,8 @@ function guardarEvento() {
         return mostrarNotificacion("Complete fecha, empresa y policía", "var(--danger)");
     }
 
-    let duplicado = calendar.getEvents().some(ev =>
+    const eventosLocales = getLocalOwnEventos();
+    let duplicado = eventosLocales.some(ev =>
         ev.startStr === window.fechaSeleccionada &&
         ev.extendedProps.policia === p &&
         ev.extendedProps.empresa === e &&
@@ -1217,15 +1333,23 @@ function guardarEvento() {
         }
     };
 
-    calendar.addEvent(nuevoEv);
+    if (calendar) {
+        const { polVal, empVal, filtrandoPorTitular } = getCalendarFilterContext();
+        calendar.addEvent({
+            ...nuevoEv,
+            display: shouldEventBeVisibleInCalendar(nuevoEv.extendedProps, polVal, empVal, filtrandoPorTitular) ? 'auto' : 'none'
+        });
+    }
+    const storedEvs = safeParse("eventos", []);
+    const nextEvs = Array.isArray(storedEvs) ? [...storedEvs, nuevoEv] : [nuevoEv];
+    Storage.saveEventos(nextEvs);
     clearDeletedServiceTombstone(window.fechaSeleccionada, p, e, t);
-    guardarEventosLocal();
     actualizarTodo();
     cerrarModal('modalServicio');
 
     if (Notifications && typeof Notifications.scheduleServiceReminders === 'function') {
         const acc = CloudSync.getLinkedGmailAccount ? CloudSync.getLinkedGmailAccount() : null;
-        Notifications.scheduleServiceReminders(calendar.getEvents(), {
+        Notifications.scheduleServiceReminders(getLocalOwnEventos(), {
             policiaTitular: (acc && acc.policiaTitular) ? acc.policiaTitular : "",
             onAlertBanner: mostrarBannerServicioProximo
         });
@@ -1287,17 +1411,15 @@ function popularFiltroMeses() {
         aniosSet.add(String(y));
     }
 
-    if (calendar) {
-        calendar.getEvents().forEach(e => {
-            if (e.start) {
-                const ym = getLocalYM(e.start);
-                if (ym) {
-                    mesesSet.add(ym);
-                    aniosSet.add(ym.split('-')[0]);
-                }
+    getLocalOwnEventos().forEach(e => {
+        if (e.start) {
+            const ym = getLocalYM(e.start);
+            if (ym) {
+                mesesSet.add(ym);
+                aniosSet.add(ym.split('-')[0]);
             }
-        });
-    }
+        }
+    });
     let todayYyyyMm = getLocalYM(new Date());
     mesesSet.add(todayYyyyMm);
 
@@ -1345,14 +1467,13 @@ function popularFiltroMeses() {
  * sin construir gráficos ni filas de Historial mientras esas solapas estén ocultas.
  */
 function actualizarKPIsRapidosAgenda() {
-    if (!calendar) return;
     const mesFiltroElem = document.getElementById("filtroMesDashboard");
     const refDate = obtenerFechaReferenciaActiva();
     const activeYM = (mesFiltroElem && mesFiltroElem.value) ? mesFiltroElem.value : getLocalYM(refDate);
     let totalTurnosMes = 0;
     let totalCostoMes = 0;
 
-    calendar.getEvents().forEach(ev => {
+    getLocalOwnEventos().forEach(ev => {
         const p = ev.extendedProps || {};
         if (p.isPrecartonOtro || !ev.start) return;
         if (getLocalYM(ev.start) !== activeYM) return;
@@ -1404,10 +1525,10 @@ function actualizarTodo() {
 
 function actualizarTabla() {
     const tbody = document.querySelector("#tablaServicios tbody");
-    if (!tbody || !calendar) return;
+    if (!tbody) return;
     tbody.innerHTML = "";
 
-    let sorted = [...calendar.getEvents()]
+    const sorted = getLocalOwnEventos()
         .filter(e => !(e.extendedProps && e.extendedProps.isPrecartonOtro))
         .sort((a, b) => b.start - a.start);
 
@@ -1486,14 +1607,17 @@ function onCambioSelectMesHistorial() {
 function obtenerFechaReferenciaActiva() {
     const now = new Date();
     const ymNow = getLocalYM(now);
-    if (!calendar) return now;
+    const events = getLocalOwnEventos();
+    if (events.length === 0) return now;
 
-    const events = calendar.getEvents();
-    const hasCurrentMonth = events.some(e => e.start && getLocalYM(e.start) === ymNow);
-    if (hasCurrentMonth || events.length === 0) return now;
-
-    const sorted = [...events].filter(e => e.start).sort((a, b) => b.start - a.start);
-    return sorted[0] ? sorted[0].start : now;
+    let maxStart = null;
+    for (let i = 0; i < events.length; i++) {
+        const st = events[i].start;
+        if (!st) continue;
+        if (getLocalYM(st) === ymNow) return now;
+        if (!maxStart || st > maxStart) maxStart = st;
+    }
+    return maxStart || now;
 }
 
 function aplicarFiltros() {
@@ -1665,7 +1789,6 @@ function computeWeekdayBarStats(eventsList, targetYM, targetYear, targetAnualMon
 }
 
 function calcularResumen() {
-    if (!calendar) return;
     const mesFiltroElem = document.getElementById("filtroMesDashboard");
     const mesHorariosElem = document.getElementById("filtroMesHorariosDashboard");
     const empHorariosElem = document.getElementById("filtroEmpresaHorariosDashboard");
@@ -1674,7 +1797,7 @@ function calcularResumen() {
     const refDate = obtenerFechaReferenciaActiva();
     let mesFiltro = (mesFiltroElem && mesFiltroElem.value) ? mesFiltroElem.value : getLocalYM(refDate);
 
-    const allEvents = calendar.getEvents();
+    const allEvents = getLocalOwnEventos();
     if (mesFiltroElem && !mesFiltroElem.dataset.userChanged) {
         const hasInMonth = allEvents.some(e => e.start && getLocalYM(e.start) === mesFiltro);
         if (!hasInMonth && allEvents.length > 0) {
@@ -1960,30 +2083,23 @@ function calcularResumen() {
 
 function filtrarCalendario() {
     if (!calendar) return;
-    const filtroPolEl = document.getElementById("filtroCalPolicia");
-    const filtroEmpEl = document.getElementById("filtroCalEmpresa");
-    const polVal = (filtroPolEl ? filtroPolEl.value : "").trim();
-    const empVal = (filtroEmpEl ? filtroEmpEl.value : "").trim();
-    const titular = obtenerPoliciaTitularPredefinido().trim();
-    const filtrandoPorTitular = Boolean(polVal && titular && polVal.toLowerCase() === titular.toLowerCase());
+    const { polVal, empVal, filtrandoPorTitular } = getCalendarFilterContext();
+    const applyFilterBatch = () => {
+        calendar.getEvents().forEach(ev => {
+            const nextDisplay = shouldEventBeVisibleInCalendar(ev.extendedProps, polVal, empVal, filtrandoPorTitular)
+                ? 'auto'
+                : 'none';
+            if ((ev.display || 'auto') !== nextDisplay) {
+                ev.setProp('display', nextDisplay);
+            }
+        });
+    };
 
-    calendar.getEvents().forEach(ev => {
-        const props = ev.extendedProps || {};
-        const policia = String(props.policia || "").trim();
-        const empresa = String(props.empresa || "").trim();
-        const isPrecartonOtro = Boolean(props.isPrecartonOtro);
-
-        // Los turnos de compañeros del Precartón digital (gris claro) permanecen visibles siempre en el calendario
-        // cuando no hay filtro de policía o cuando está seleccionado el policía titular de la cuenta
-        const matchPol = !polVal || policia === polVal || (isPrecartonOtro && filtrandoPorTitular);
-        const matchEmp = !empVal || empresa === empVal;
-
-        if (matchPol && matchEmp) {
-            ev.setProp('display', 'auto');
-        } else {
-            ev.setProp('display', 'none');
-        }
-    });
+    if (typeof calendar.batchRendering === 'function') {
+        calendar.batchRendering(applyFilterBatch);
+    } else {
+        applyFilterBatch();
+    }
 }
 
 function actualizarEstadoBaseDatosUI() {
@@ -2102,21 +2218,23 @@ function cerrarPortadaInicio() {
 function posicionarCalendarioEnServicio(fechaIso) {
     if (!fechaIso) return;
     cambiarTabMovil('agenda');
-    if (calendar) {
-        calendar.gotoDate(fechaIso);
-    }
-    // Resaltar visualmente la celda del día del servicio próximo
-    setTimeout(() => {
-        document.querySelectorAll('.fc-daygrid-day.alfa-highlight-alert-day').forEach(el => {
-            el.classList.remove('alfa-highlight-alert-day');
-        });
-        const dayCell = document.querySelector(`.fc-daygrid-day[data-date="${fechaIso}"]`);
-        if (dayCell) {
-            dayCell.classList.add('alfa-highlight-alert-day');
-            dayCell.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    ensureCalendarInitialized().then(() => {
+        if (calendar) {
+            calendar.gotoDate(fechaIso);
         }
-    }, 120);
-    mostrarNotificacion(`📅 Calendario posicionado en el servicio del ${fechaIso}`, "var(--primary)");
+        // Resaltar visualmente la celda del día del servicio próximo
+        setTimeout(() => {
+            document.querySelectorAll('.fc-daygrid-day.alfa-highlight-alert-day').forEach(el => {
+                el.classList.remove('alfa-highlight-alert-day');
+            });
+            const dayCell = document.querySelector(`.fc-daygrid-day[data-date="${fechaIso}"]`);
+            if (dayCell) {
+                dayCell.classList.add('alfa-highlight-alert-day');
+                dayCell.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }, 120);
+        mostrarNotificacion(`📅 Calendario posicionado en el servicio del ${fechaIso}`, "var(--primary)");
+    }).catch(err => console.warn("No se pudo posicionar calendario:", err));
 }
 
 /**
@@ -2178,7 +2296,7 @@ function cargarDesdeBaseLocal(rebuildCalendarEvents = false) {
             procesarYMostrarServiciosCloud(Array.isArray(eventosLocales) ? eventosLocales : []);
             return true;
         }
-        if (calendar) {
+        if (calendar && rebuildCalendarEvents) {
             filtrarCalendario();
         }
         actualizarTodo();
@@ -2392,10 +2510,21 @@ function procesarYMostrarServiciosCloud(serviciosList) {
     );
 
     if (calendar) {
-        calendar.removeAllEvents();
-        eventosUnicos.forEach(ev => calendar.addEvent(ev));
-        precartonOtrosEvs.forEach(ev => calendar.addEvent(ev));
-        filtrarCalendario();
+        const { polVal, empVal, filtrandoPorTitular } = getCalendarFilterContext();
+        const updateCalBatch = () => {
+            calendar.removeAllEvents();
+            [...eventosUnicos, ...precartonOtrosEvs].forEach(ev => {
+                calendar.addEvent({
+                    ...ev,
+                    display: shouldEventBeVisibleInCalendar(ev.extendedProps, polVal, empVal, filtrandoPorTitular) ? 'auto' : 'none'
+                });
+            });
+        };
+        if (typeof calendar.batchRendering === 'function') {
+            calendar.batchRendering(updateCalBatch);
+        } else {
+            updateCalBatch();
+        }
     }
     actualizarTodo();
 }
@@ -2411,11 +2540,15 @@ function cambiarTabMovil(tabName) {
         btn.setAttribute("aria-selected", isTarget ? "true" : "false");
     });
 
-    if (tabName === "agenda" && calendar) {
-        setTimeout(() => {
-            calendar.updateSize();
-            autoFitCalendarNoScroll();
-        }, 40);
+    if (tabName === "agenda") {
+        ensureCalendarInitialized().then(() => {
+            if (calendar) {
+                setTimeout(() => {
+                    calendar.updateSize();
+                    scheduleAutoFitCalendarNoScroll(40);
+                }, 40);
+            }
+        }).catch(err => console.warn("Error inicializando calendario:", err));
     } else if (tabName === "resumen") {
         if (_resumenDirty || typeof Chart === 'undefined') {
             ensureChartsAndRenderResumen();
@@ -2452,25 +2585,36 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
             });
         }
 
-        initCalendar();
-        inicializarSelects();
-        inicializarPortadaUnicaAlInicio();
-
         const params = new URLSearchParams(window.location.search || "");
         const requestedTab = params.get("tab");
         const requestedDate = params.get("date");
-        if (requestedTab && ['agenda', 'resumen', 'historial'].includes(requestedTab)) {
-            cambiarTabMovil(requestedTab);
-        } else {
-            cambiarTabMovil('agenda');
-        }
-        if (requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)) {
-            setTimeout(() => posicionarCalendarioEnServicio(requestedDate), 300);
-        }
+        const initialTab = (requestedTab && ['agenda', 'resumen', 'historial'].includes(requestedTab))
+            ? requestedTab
+            : 'agenda';
+
+        _currentMobileTab = initialTab;
+        document.body.setAttribute("data-mobile-tab", initialTab);
+        document.querySelectorAll(".mobile-nav-btn").forEach(btn => {
+            const isTarget = btn.getAttribute("data-tab") === initialTab;
+            btn.classList.toggle("active", isTarget);
+            btn.setAttribute("aria-selected", isTarget ? "true" : "false");
+        });
+
+        inicializarSelects();
+        inicializarPortadaUnicaAlInicio();
 
         // Lectura 100% Local instantánea al abrir o cambiar de solapa (0 llamadas a Google Sheets)
         cargarDesdeBaseLocal(false);
         actualizarEstadoBaseDatosUI();
+
+        const hasValidRequestedDate = Boolean(requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate));
+        if (initialTab === 'agenda' || window.innerWidth > 768 || hasValidRequestedDate) {
+            ensureCalendarInitialized().then(() => {
+                if (hasValidRequestedDate) {
+                    setTimeout(() => posicionarCalendarioEnServicio(requestedDate), 150);
+                }
+            }).catch(err => console.warn("Error cargando calendario inicial:", err));
+        }
 
         // Iniciar motor de notificaciones y actualización periódica en segundo plano de forma diferida
         const startBgEngine = () => {
@@ -2482,9 +2626,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
                     flushOutbox: () => (CloudSync && typeof CloudSync.flushOutboxCloud === 'function' ? CloudSync.flushOutboxCloud() : Promise.resolve({ processed: 0, remaining: 0 })),
                     fetchCloudServices: () => CloudSync.obtenerServiciosCloud(),
                     fetchCloudPrecarton: () => (CloudSync && typeof CloudSync.obtenerPrecartonCloud === 'function' ? CloudSync.obtenerPrecartonCloud() : Promise.resolve(null)),
-                    getLocalEvents: () => calendar
-                        ? calendar.getEvents().filter(e => !(e.extendedProps && e.extendedProps.isPrecartonOtro))
-                        : safeParse("eventos", []),
+                    getLocalEvents: () => getLocalOwnEventos(),
                     onNewChangesDetected: (cloudData, remotePrecarton) => {
                         const updatedPrec = mergeRemotePrecartonIntoLocal(remotePrecarton);
                         if (Array.isArray(cloudData) && cloudData.length > 0) {
@@ -2522,9 +2664,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         });
         window.addEventListener('resize', () => {
             actualizarEstadoBaseDatosUI();
-            if (calendar) {
+            if (window.innerWidth > 768 && !calendar) {
+                ensureCalendarInitialized().catch(() => {});
+            } else if (calendar) {
                 calendar.updateSize();
-                autoFitCalendarNoScroll();
+                scheduleAutoFitCalendarNoScroll(45);
             }
         });
     });
@@ -2552,6 +2696,9 @@ if (typeof module !== 'undefined' && module.exports) {
         irAConfiguracionPrimerInicio,
         shouldAutoSyncCloudNow,
         cargarDesdeBaseLocal,
+        getLocalOwnEventos,
+        shouldEventBeVisibleInCalendar,
+        ensureCalendarInitialized,
         actualizarKPIsRapidosAgenda,
         ensureChartsAndRenderResumen,
         mergeRemotePrecartonIntoLocal,
