@@ -35,17 +35,17 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
   <!-- Custom Styles & Modular Scripts -->
-  <link rel="stylesheet" href="css/styles.css?v=43">
-  <script src="js/utils/helpers.js?v=43"></script>
-  <script src="js/services/calculator.js?v=43"></script>
-  <script src="js/services/database.js?v=43"></script>
-  <script src="js/services/storage.js?v=43"></script>
-  <script src="js/services/cloudSync.js?v=43"></script>
-  <script src="js/services/exporter.js?v=43"></script>
-  <script src="js/services/platformPc.js?v=43"></script>
-  <script src="js/services/platformApk.js?v=43"></script>
-  <script src="js/services/notifications.js?v=43"></script>
-  <script src="js/scripts.js?v=43"></script>
+  <link rel="stylesheet" href="css/styles.css?v=44">
+  <script src="js/utils/helpers.js?v=44"></script>
+  <script src="js/services/calculator.js?v=44"></script>
+  <script src="js/services/database.js?v=44"></script>
+  <script src="js/services/storage.js?v=44"></script>
+  <script src="js/services/cloudSync.js?v=44"></script>
+  <script src="js/services/exporter.js?v=44"></script>
+  <script src="js/services/platformPc.js?v=44"></script>
+  <script src="js/services/platformApk.js?v=44"></script>
+  <script src="js/services/notifications.js?v=44"></script>
+  <script src="js/scripts.js?v=44"></script>
 </head>
 
 <body data-mobile-tab="agenda">
@@ -111,10 +111,20 @@
         Turno</button>
     </div>
 
-    <!-- 1. SECCIÓN AGENDA / CALENDARIO CON TURNOS DE COLOR CONTRASTANTE (DISTINTO A LOS BOTONES) -->
+    <!-- 1. SECCIÓN AGENDA / CALENDARIO A PANTALLA COMPLETA SIN SCROLL -->
     <div class="card calendar-card" id="zonaCapturaCalendario" data-mobile-section="agenda">
       <div class="calendar-header">
-        <h3 class="margin-0">📅 Calendario de Servicios</h3>
+        <div class="calendar-title-actions-row">
+          <h3 class="margin-0">📅 Calendario de Servicios</h3>
+          <div class="cal-header-actions no-print" data-html2canvas-ignore="true">
+            <button type="button" class="cal-action-circle-btn cal-action-whatsapp" id="btnFabCapturaWhatsapp"
+              onclick="capturarYCompartirCalendarioWhatsApp()" title="Capturar Calendario y Compartir por WhatsApp"
+              aria-label="Capturar Calendario y Compartir por WhatsApp">📸</button>
+            <button type="button" class="cal-action-circle-btn cal-action-add" id="btnFabNuevoServicio"
+              onclick="abrirNuevoServicioRapido()" title="Registrar Nuevo Servicio"
+              aria-label="Registrar Nuevo Servicio">+</button>
+          </div>
+        </div>
         <div class="cal-filters-bar">
           <select id="filtroCalEmpresa" title="Filtrar calendario por Empresa / Precartón" class="select-cal-inline"
             onchange="filtrarCalendario()"></select>
@@ -124,19 +134,6 @@
       </div>
 
       <div id="calendar"></div>
-
-      <!-- Barra centrada de acciones rápidas (Captura WhatsApp y Nuevo Servicio) debajo del Calendario y sobre Empresas -->
-      <div class="cal-actions-center-bar no-print" data-html2canvas-ignore="true">
-        <button type="button" class="cal-action-circle-btn cal-action-whatsapp" id="btnFabCapturaWhatsapp"
-          onclick="capturarYCompartirCalendarioWhatsApp()" title="Capturar Calendario y Compartir por WhatsApp"
-          aria-label="Capturar Calendario y Compartir por WhatsApp">📸</button>
-        <button type="button" class="cal-action-circle-btn cal-action-add" id="btnFabNuevoServicio"
-          onclick="abrirNuevoServicioRapido()" title="Registrar Nuevo Servicio"
-          aria-label="Registrar Nuevo Servicio">+</button>
-      </div>
-
-      <!-- Referencias de Empresas (Precartones) ubicadas abajo con TEXTO MÁS GRANDE Y ACCESIBLE -->
-      <div id="leyendaEmpresasCal" class="cal-company-legend-bottom"></div>
     </div>
 
     <!-- 2. SECCIÓN GRÁFICOS: GRÁFICOS CIRCULARES CON ETIQUETAS DE TOTAL Y PORCENTAJES + BARRA HORIZONTAL ANUAL -->

@@ -282,10 +282,15 @@ async function runTestSuite() {
         "Solapa Historial inicia predefinida filtrando por el mes actual"
     );
     assertEqual(
-        indexHtml.indexOf('id="calendar"') < indexHtml.indexOf('class="cal-actions-center-bar') &&
-        indexHtml.indexOf('class="cal-actions-center-bar') < indexHtml.indexOf('id="leyendaEmpresasCal"'),
+        !indexHtml.includes('id="leyendaEmpresasCal"') &&
+        indexHtml.includes('class="calendar-title-actions-row"') &&
+        indexHtml.includes('class="cal-header-actions') &&
+        indexHtml.indexOf('id="btnFabCapturaWhatsapp"') < indexHtml.indexOf('id="calendar"') &&
+        indexHtml.indexOf('id="btnFabNuevoServicio"') < indexHtml.indexOf('id="calendar"') &&
+        stylesCss.includes('.calendar-card .fc-scroller') &&
+        stylesCss.includes('min-height: 0 !important;'),
         true,
-        "En Agenda los botones circulares 📸 y + están centrados entre el Calendario y las referencias de Empresas"
+        "En Agenda se eliminaron las referencias inferiores, el calendario se estira hasta abajo sin scroll y 📸/+ se reubicaron en la cabecera"
     );
     assertEqual(
         stylesCss.includes('min-height: 32px !important;') && stylesCss.includes('font-size: 0.78rem !important;'),

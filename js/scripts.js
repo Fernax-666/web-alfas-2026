@@ -515,23 +515,6 @@ function preseleccionarPoliciaTitularEnFormulario() {
 }
 
 /**
- * Renderiza la leyenda de colores diferenciados por Empresa (Precartón) en la parte inferior del calendario (Imagen 2).
- */
-function renderizarLeyendaEmpresasCalendario() {
-    const cont = document.getElementById("leyendaEmpresasCal");
-    if (!cont) return;
-    cont.innerHTML = "";
-    Object.keys(empresas).forEach(empName => {
-        const empColor = Utils.getEmpresaColor ? Utils.getEmpresaColor(empName) : '#2563eb';
-        const pill = document.createElement("span");
-        pill.className = "cal-emp-chip";
-        pill.style.borderLeftColor = empColor;
-        pill.textContent = empName;
-        cont.appendChild(pill);
-    });
-}
-
-/**
  * Inicializa los selectores del DOM incluyendo el doble filtro del calendario en una sola línea (Imagen 3).
  */
 function inicializarSelects() {
@@ -586,7 +569,6 @@ function inicializarSelects() {
         });
     });
 
-    renderizarLeyendaEmpresasCalendario();
     cambiarTurnos();
 
     // Si hay un policía titular predefinido al vincular el correo Gmail, preseleccionarlo en el formulario y en el filtro del calendario
@@ -851,6 +833,11 @@ function initCalendar() {
         }
     });
     calendar.render();
+    setTimeout(() => {
+        if (calendar && typeof calendar.updateSize === 'function') {
+            calendar.updateSize();
+        }
+    }, 80);
 }
 
 /**

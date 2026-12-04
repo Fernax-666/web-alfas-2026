@@ -1436,20 +1436,26 @@ html[data-theme="dark"] .upcoming-service-banner {
     background-color: rgba(245, 158, 11, 0.15) !important;
 }
 
-/* Barra centrada de acciones rápidas debajo del Calendario y sobre Empresas (Imagen muestra) */
-.cal-actions-center-bar {
+/* Cabecera del Calendario: título a la izquierda y botones de Captura + Agregar reubicados a la derecha */
+.calendar-title-actions-row {
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 18px;
-    padding: 8px 0 4px;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+}
+
+.cal-header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     flex-shrink: 0;
 }
 
 .cal-action-circle-btn {
-    width: 48px;
-    height: 48px;
-    min-height: 48px !important;
+    width: 38px;
+    height: 38px;
+    min-height: 38px !important;
     padding: 0 !important;
     border-radius: 50%;
     border: none;
@@ -1463,20 +1469,20 @@ html[data-theme="dark"] .upcoming-service-banner {
 }
 
 .cal-action-circle-btn:active {
-    transform: scale(0.95);
+    transform: scale(0.94);
 }
 
 .cal-action-whatsapp {
     background: #22c55e;
-    font-size: 1.3rem;
-    box-shadow: 0 5px 14px rgba(34, 197, 94, 0.36);
+    font-size: 1.08rem;
+    box-shadow: 0 3px 10px rgba(34, 197, 94, 0.34);
 }
 
 .cal-action-add {
     background: var(--primary);
-    font-size: 1.65rem;
+    font-size: 1.4rem;
     line-height: 1;
-    box-shadow: 0 5px 14px rgba(37, 99, 235, 0.36);
+    box-shadow: 0 3px 10px rgba(37, 99, 235, 0.34);
 }
 
 /* Botones flotantes (FABs) heredados */
@@ -1734,17 +1740,49 @@ html[data-theme="dark"] .upcoming-service-banner {
         height: 100% !important;
     }
 
+    .calendar-card .fc-scroller,
+    .calendar-card .fc-scroller-liquid-absolute {
+        overflow: hidden !important;
+    }
+
+    .calendar-card .fc-daygrid-body-unbalanced .fc-daygrid-day-events {
+        min-height: 0 !important;
+        margin-bottom: 0 !important;
+    }
+
     .calendar-header {
         flex-direction: column;
         align-items: stretch;
-        gap: 2px;
+        gap: 3px;
         margin-bottom: 3px;
         flex-shrink: 0;
     }
 
+    .calendar-title-actions-row {
+        gap: 6px;
+    }
+
     .calendar-header h3 {
-        font-size: 0.76rem;
+        font-size: 0.82rem;
         line-height: 1.1;
+    }
+
+    .cal-header-actions {
+        gap: 8px;
+    }
+
+    .cal-action-circle-btn {
+        width: 34px;
+        height: 34px;
+        min-height: 34px !important;
+    }
+
+    .cal-action-whatsapp {
+        font-size: 1rem;
+    }
+
+    .cal-action-add {
+        font-size: 1.32rem;
     }
 
     .cal-filters-bar {
@@ -1768,7 +1806,7 @@ html[data-theme="dark"] .upcoming-service-banner {
         flex-direction: row !important;
         justify-content: space-between !important;
         align-items: center !important;
-        margin-bottom: 4px !important;
+        margin-bottom: 3px !important;
         gap: 4px !important;
         flex-shrink: 0;
     }
@@ -1788,17 +1826,6 @@ html[data-theme="dark"] .upcoming-service-banner {
         border-radius: 7px !important;
     }
 
-    .cal-actions-center-bar {
-        gap: 16px;
-        padding: 5px 0 3px;
-    }
-
-    .cal-action-circle-btn {
-        width: 46px;
-        height: 46px;
-        min-height: 46px !important;
-    }
-
     .fc .fc-col-header-cell-cushion {
         padding: 1px 1px !important;
         font-size: 0.56rem !important;
@@ -1814,10 +1841,10 @@ html[data-theme="dark"] .upcoming-service-banner {
         line-height: 1;
     }
 
-    /* El calendario ocupa todo el espacio vertical disponible en pantalla sin provocar scroll */
+    /* El calendario ocupa el 100% del alto disponible hasta la barra inferior sin generar scroll */
     .fc .fc-daygrid-day-frame {
         height: 100% !important;
-        min-height: clamp(44px, 7.6dvh, 76px) !important;
+        min-height: 0 !important;
     }
 
     /* Etiquetas de Eventos en el Calendario APK:
