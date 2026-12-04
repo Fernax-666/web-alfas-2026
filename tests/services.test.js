@@ -614,10 +614,10 @@ async function runTestSuite() {
         "Agenda inicia con 'Policías: Todos' y al seleccionar al policía titular filtra estrictamente sus turnos en calendario y modal del día"
     );
     assertEqual(
-        swJsCode.includes("CACHE_NAME = 'alfas-caminera-v52'") &&
+        swJsCode.includes("CACHE_NAME = 'alfas-caminera-v53'") &&
         swJsCode.includes('{ ignoreSearch: true }'),
         true,
-        "sw.js usa CACHE_NAME v52 y caches.match con ignoreSearch: true para index.html?tab=historial"
+        "sw.js usa CACHE_NAME v53 y caches.match con ignoreSearch: true para index.html?tab=historial"
     );
 
     // 20. Modelo oficial de PDF de Precartón (banner negro, bloque crema subrayado, cabecera azul, columna Día/Fecha gris)
@@ -663,6 +663,78 @@ async function runTestSuite() {
         precartonJsCode.includes('#6e7278'),
         true,
         "exportarPrecartonPDF y abrirVisorPDFAutomatico replican el modelo oficial (negro/crema/azul/gris)"
+    );
+
+    // 21. Auditoría de Seguridad Pre-Lanzamiento (OWASP + Google Apps Script + APK)
+    assertEqual(
+        HelpersMod.isValidGoogleSheetsUrl("https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz123456/edit") === true &&
+        HelpersMod.isValidGoogleSheetsUrl("javascript:alert(1)//docs.google.com/spreadsheets") === false &&
+        HelpersMod.isValidGoogleSheetsUrl("https://evil.example/docs.google.com/spreadsheets/d/1234567890") === false,
+        true,
+        "isValidGoogleSheetsUrl bloquea esquemas javascript:/dominios falsos y valida HTTPS docs.google.com/spreadsheets/d/..."
+    );
+    assertEqual(
+        HelpersMod.isSafeImageDataUrl("data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==") === true &&
+        HelpersMod.isSafeImageDataUrl("data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9YWxlcnQoMSk+") === false &&
+        HelpersMod.isSafeImageDataUrl("javascript:alert(1)") === false,
+        true,
+        "isSafeImageDataUrl acepta solo imágenes raster (PNG/JPG/WEBP/GIF) bloqueando SVG/XSS y javascript:"
+    );
+    const parsedProtoSafe = HelpersMod.safeJsonParseString('{"__proto__":{"polluted":true},"constructor":{"x":1},"ok":42}', null);
+    assertEqual(
+        Boolean(parsedProtoSafe && parsedProtoSafe.ok === 42 && ({}).polluted === undefined),
+        true,
+        "safeJsonParseString neutraliza claves __proto__/constructor/prototype evitando Prototype Pollution"
+    );
+    const jsonMalicioso = '{"policias":[{"nombre":"Test"}],"coloresPolicia":{"__proto__":"#000","Test":"url(evil)"},"empresas":{"__proto__":{"x":1},"EMPRESA_OK":{"turnos":["07-15"]}},"eventos":[]}';
+    const restoreRes = Configuraciones.parseAndRestoreAlfasJson(jsonMalicioso);
+    assertEqual(
+        restoreRes.ok === true && ({}).polluted === undefined && ({}).x === undefined,
+        true,
+        "parseAndRestoreAlfasJson sanitiza colores, empresas y prototipos al restaurar alfas.json"
+    );
+    const savedSecAcc = CloudSync.saveLinkedGmailAccount({
+        email: "sec.audit@gmail.com",
+        oauthAccessToken: "ya29.SECRET_MUST_NOT_PERSIST",
+        sheetUrl: "javascript:alert(1)//docs.google.com/spreadsheets"
+    });
+    assertEqual(
+        Boolean(savedSecAcc && !savedSecAcc.oauthAccessToken && savedSecAcc.sheetUrl === ""),
+        true,
+        "CloudSync.saveLinkedGmailAccount nunca persiste oauthAccessToken ni URLs inseguras en localStorage"
+    );
+    assertEqual(
+        gasCodeUpdated.includes('function escapeHtmlGas(') &&
+        gasCodeUpdated.includes('function sanitizeCellForSheets(') &&
+        gasCodeUpdated.includes('function isValidEmailGas(') &&
+        gasCodeUpdated.includes('function buildSafeSheetName(') &&
+        gasCodeUpdated.includes('function verifyOptionalApiToken(') &&
+        !gasCodeUpdated.includes('SpreadsheetApp.getActiveSpreadsheet()'),
+        true,
+        "GoogleAppsScript_AutoSheet.gs endurecido: escape HTML, sanitización de fórmulas, validación de correo/token y sin fallback a ActiveSpreadsheet"
+    );
+    assertEqual(
+        !precartonJsCode.includes("onclick=\"seleccionarEmpresaRapido('") &&
+        !precartonJsCode.includes("onclick=\"abrirVisorImagenPrecartonCompleta('") &&
+        !precartonJsCode.includes("onclick=\"eliminarFotoPrecartonGuardada('"),
+        true,
+        "precarton.js elimina handlers onclick dinámicos propensos a XSS usando data-attributes y addEventListener"
+    );
+    const workflowYmlSec = fs.readFileSync(path.resolve(__dirname, '../.github/workflows/build-android-apk.yml'), 'utf8');
+    const manifestTplSec = fs.readFileSync(path.resolve(__dirname, '../android-res/AndroidManifest.xml'), 'utf8');
+    assertEqual(
+        indexHtml.includes('http-equiv="Content-Security-Policy"') &&
+        configHtml.includes('http-equiv="Content-Security-Policy"') &&
+        precartonHtml.includes('http-equiv="Content-Security-Policy"') &&
+        !indexHtml.includes("'unsafe-eval'") &&
+        !configHtml.includes("'unsafe-eval'") &&
+        !precartonHtml.includes("'unsafe-eval'") &&
+        workflowYmlSec.includes('allowBackup="false"') &&
+        workflowYmlSec.includes('usesCleartextTraffic="false"') &&
+        manifestTplSec.includes('android:allowBackup="false"') &&
+        manifestTplSec.includes('android:usesCleartextTraffic="false"'),
+        true,
+        "Los 3 HTML incluyen CSP estricto (sin unsafe-eval) y el build APK fuerza allowBackup=false y usesCleartextTraffic=false"
     );
 
     console.log(`\n=== RESUMEN FINAL QA V16: ${passed} PASARON | ${failed} FALLARON ===`);

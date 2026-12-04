@@ -320,7 +320,10 @@
                 }
             }
             const inputDirectUrl = document.getElementById("inputDirectGoogleSheetUrl");
-            if (inputDirectUrl && acc.sheetUrl && acc.sheetUrl.includes("docs.google.com/spreadsheets")) {
+            const isSafeUrl = Utils.isValidGoogleSheetsUrl
+                ? (acc.sheetUrl && Utils.isValidGoogleSheetsUrl(acc.sheetUrl))
+                : (acc.sheetUrl && acc.sheetUrl.includes("docs.google.com/spreadsheets"));
+            if (inputDirectUrl && isSafeUrl) {
                 inputDirectUrl.value = acc.sheetUrl;
             }
             if (banner) banner.style.display = "block";
@@ -587,8 +590,11 @@
     function guardarUrlDirectaGoogleSheet() {
         const inputDirectUrl = document.getElementById("inputDirectGoogleSheetUrl");
         const rawUrl = inputDirectUrl ? inputDirectUrl.value.trim() : "";
-        if (!rawUrl || !rawUrl.includes("docs.google.com/spreadsheets")) {
-            return mostrarNotificacion("Pegue un link válido de Google Sheets (https://docs.google.com/spreadsheets/d/...)", "var(--warning)");
+        const validUrl = Utils.isValidGoogleSheetsUrl
+            ? Utils.isValidGoogleSheetsUrl(rawUrl)
+            : /^https:\/\/docs\.google\.com\/spreadsheets\/d\/[a-zA-Z0-9_-]{10,}/.test(rawUrl);
+        if (!validUrl) {
+            return mostrarNotificacion("Pegue un link válido HTTPS de Google Sheets (https://docs.google.com/spreadsheets/d/...)", "var(--warning)");
         }
         const acc = CloudSync.getLinkedGmailAccount ? CloudSync.getLinkedGmailAccount() : null;
         const inputEmail = document.getElementById("inputGmailCuenta");
@@ -858,8 +864,9 @@
         }
 
         const inputDirectUrl = document.getElementById("inputDirectGoogleSheetUrl");
-        const directSheetUrl = (inputDirectUrl && inputDirectUrl.value.trim().includes("docs.google.com/spreadsheets"))
-            ? inputDirectUrl.value.trim()
+        const rawDirectVal = inputDirectUrl ? inputDirectUrl.value.trim() : "";
+        const directSheetUrl = (rawDirectVal && (!Utils.isValidGoogleSheetsUrl || Utils.isValidGoogleSheetsUrl(rawDirectVal)))
+            ? rawDirectVal
             : "";
 
         const evs = safeParse("eventos", []);
@@ -1332,7 +1339,12 @@
                 if (!cleanText) {
                     return { ok: false, countEventos: 0, restoredConfig: false, restoredPolicias: false, restoredEmpresas: false, message: "El archivo JSON está vacío" };
                 }
-                parsed = JSON.parse(cleanText);
+                if (cleanText.length > 5 * 1024 * 1024) {
+                    return { ok: false, countEventos: 0, restoredConfig: false, restoredPolicias: false, restoredEmpresas: false, message: "El archivo alfas.json excede el tamaño máximo permitido (5 MB)" };
+                }
+                parsed = Utils.safeJsonParseString
+                    ? Utils.safeJsonParseString(cleanText, null)
+                    : JSON.parse(cleanText, (pk, pv) => (pk === '__proto__' || pk === 'constructor' || pk === 'prototype') ? undefined : pv);
             }
 
             if (!parsed || typeof parsed !== 'object') {
@@ -1358,7 +1370,7 @@
                 if (parsed.config && typeof parsed.config === 'object' && !Array.isArray(parsed.config)) {
                     CATEGORIAS.forEach(catKey => {
                         const num = Number(parsed.config[catKey]);
-                        if (Number.isFinite(num) && num >= 0) {
+                        if (Number.isFinite(num) && num >= 0 && num <= 10000000) {
                             config[catKey] = num;
                             restoredConfig = true;
                         }
@@ -1366,16 +1378,20 @@
                     if (restoredConfig) Storage.saveConfig(config);
                 }
 
-                if (parsed.coloresPolicia && typeof parsed.coloresPolicia === 'object') {
-                    Object.assign(coloresPolicia, parsed.coloresPolicia);
+                if (parsed.coloresPolicia && typeof parsed.coloresPolicia === 'object' && !Array.isArray(parsed.coloresPolicia)) {
+                    Object.entries(parsed.coloresPolicia).forEach(([polName, colVal]) => {
+                        if (!polName || polName === '__proto__' || polName === 'constructor' || polName === 'prototype') return;
+                        coloresPolicia[String(polName).trim().slice(0, 120)] = sanitizeColor(colVal, '#0d9488');
+                    });
                     Storage.saveColores(coloresPolicia);
                 }
 
                 if (Array.isArray(parsed.policias) && parsed.policias.length > 0) {
                     const cleanPols = parsed.policias
+                        .slice(0, 500)
                         .map(p => (typeof p === 'object' && p !== null)
-                            ? { nombre: String(p.nombre || '').trim(), jerarquia: String(p.jerarquia || '').trim() }
-                            : { nombre: String(p || '').trim(), jerarquia: '' })
+                            ? { nombre: String(p.nombre || '').trim().slice(0, 120), jerarquia: String(p.jerarquia || '').trim().slice(0, 60) }
+                            : { nombre: String(p || '').trim().slice(0, 120), jerarquia: '' })
                         .filter(p => Boolean(p.nombre));
                     if (cleanPols.length > 0) {
                         policias = cleanPols;
@@ -1391,15 +1407,49 @@
                 }
 
                 if (parsed.empresas && typeof parsed.empresas === 'object' && !Array.isArray(parsed.empresas) && Object.keys(parsed.empresas).length > 0) {
-                    empresas = parsed.empresas;
-                    Storage.saveEmpresas(empresas);
-                    restoredEmpresas = true;
+                    const cleanEmpresas = {};
+                    Object.entries(parsed.empresas).slice(0, 100).forEach(([rawName, rawEmp]) => {
+                        const empName = String(rawName || '').trim().slice(0, 120);
+                        if (!empName || empName === '__proto__' || empName === 'constructor' || empName === 'prototype') return;
+                        if (Array.isArray(rawEmp)) {
+                            cleanEmpresas[empName] = {
+                                turnos: rawEmp.slice(0, 12).map(t => String(t || '').trim().slice(0, 40)).filter(Boolean),
+                                catSemana: 'A',
+                                catFinde: 'AP'
+                            };
+                        } else if (rawEmp && typeof rawEmp === 'object') {
+                            cleanEmpresas[empName] = {
+                                turnos: (Array.isArray(rawEmp.turnos) ? rawEmp.turnos : []).slice(0, 12).map(t => String(t || '').trim().slice(0, 40)).filter(Boolean),
+                                catSemana: String(rawEmp.catSemana || 'A').trim().slice(0, 10),
+                                catFinde: String(rawEmp.catFinde || 'AP').trim().slice(0, 10),
+                                nroServicio: String(rawEmp.nroServicio || '').trim().slice(0, 40),
+                                domicilio: String(rawEmp.domicilio || '').trim().slice(0, 160),
+                                barrio: String(rawEmp.barrio || '').trim().slice(0, 100),
+                                telefono: String(rawEmp.telefono || '').trim().slice(0, 40),
+                                referente: String(rawEmp.referente || '').trim().slice(0, 120),
+                                telReferente: String(rawEmp.telReferente || '').trim().slice(0, 40),
+                                policiaEnc: String(rawEmp.policiaEnc || '').trim().slice(0, 120),
+                                telPoliciaEnc: String(rawEmp.telPoliciaEnc || '').trim().slice(0, 40)
+                            };
+                        }
+                    });
+                    if (Object.keys(cleanEmpresas).length > 0) {
+                        empresas = cleanEmpresas;
+                        Storage.saveEmpresas(empresas);
+                        restoredEmpresas = true;
+                    }
                 }
 
-                if (parsed.planillas && typeof parsed.planillas === 'object' && typeof localStorage !== 'undefined') {
-                    Object.entries(parsed.planillas).forEach(([k, v]) => {
-                        if (k.startsWith('planilla_') && v && typeof v === 'object') {
-                            localStorage.setItem(k, JSON.stringify(v));
+                if (parsed.planillas && typeof parsed.planillas === 'object' && !Array.isArray(parsed.planillas) && typeof localStorage !== 'undefined') {
+                    Object.entries(parsed.planillas).slice(0, 120).forEach(([k, v]) => {
+                        if (/^planilla_[^<>]{1,100}_\d{4}_\d{1,2}$/.test(k) && v && typeof v === 'object' && !Array.isArray(v)) {
+                            const safeCells = {};
+                            Object.entries(v).slice(0, 300).forEach(([ck, cv]) => {
+                                if (/^\d{1,2}_\d{1,2}$/.test(ck)) {
+                                    safeCells[ck] = String(cv || '').trim().slice(0, 120);
+                                }
+                            });
+                            localStorage.setItem(k, JSON.stringify(safeCells));
                         }
                     });
                 }

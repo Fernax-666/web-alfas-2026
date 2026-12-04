@@ -70,18 +70,27 @@
         }
     }
 
+    function isSafeSheetsUrl(urlStr) {
+        const utils = getUtilsRef();
+        if (utils && typeof utils.isValidGoogleSheetsUrl === 'function') {
+            return utils.isValidGoogleSheetsUrl(urlStr);
+        }
+        return Boolean(urlStr && /^https:\/\/docs\.google\.com\/spreadsheets\/d\/[a-zA-Z0-9_-]{10,}(?:\/[^\s"'<>]*)?$/.test(String(urlStr).trim()));
+    }
+
     /**
-     * Guarda la configuración de la cuenta de Gmail vinculada.
+     * Guarda la configuración de la cuenta de Gmail vinculada sin persistir tokens OAuth en texto plano.
      * @param {{email: string, sheetName?: string, sheetUrl?: string, customEndpoint?: string, policiaTitular?: string}} accountData 
      */
     function saveLinkedGmailAccount(accountData) {
         if (!accountData) return null;
         const cleanEmail = String(accountData.email || '').trim().toLowerCase();
+        const safeSheetUrl = isSafeSheetsUrl(accountData.sheetUrl) ? String(accountData.sheetUrl).trim() : '';
         const record = {
             email: cleanEmail,
             sheetName: accountData.sheetName || `Web_Alfas_2026_${cleanEmail.split('@')[0]}`,
             sheetId: accountData.sheetId || '',
-            sheetUrl: accountData.sheetUrl || '',
+            sheetUrl: safeSheetUrl,
             driveSearchUrl: accountData.driveSearchUrl || `https://drive.google.com/drive/search?q=${encodeURIComponent(accountData.sheetName || `Web_Alfas_2026_${cleanEmail.split('@')[0]}`)}`,
             policiaTitular: accountData.policiaTitular || '',
             isActive: accountData.isActive !== undefined ? Boolean(accountData.isActive) : true,
@@ -90,7 +99,6 @@
             canWrite: accountData.canWrite !== undefined ? Boolean(accountData.canWrite) : true,
             canDelete: accountData.canDelete !== undefined ? Boolean(accountData.canDelete) : true,
             authMethod: accountData.authMethod || 'apps-script-authorized',
-            oauthAccessToken: accountData.oauthAccessToken || '',
             openedInDriveOnce: accountData.openedInDriveOnce !== undefined ? Boolean(accountData.openedInDriveOnce) : false,
             cloudCreated: accountData.cloudCreated !== undefined ? Boolean(accountData.cloudCreated) : false,
             autoCreateSupportedOnServer: accountData.autoCreateSupportedOnServer !== undefined ? Boolean(accountData.autoCreateSupportedOnServer) : false,
@@ -350,7 +358,7 @@
         let precartonSupportedOnServer = false;
         let realCloudSheetName = cleanEmail ? requestedFileName : "Base Local (SQLite/IndexedDB)";
         let writeTestSuccess = false;
-        let detectedSheetUrl = (acc && acc.sheetUrl && acc.sheetUrl.includes("docs.google.com/spreadsheets")) ? acc.sheetUrl : "";
+        let detectedSheetUrl = (acc && isSafeSheetsUrl(acc.sheetUrl)) ? acc.sheetUrl : "";
         let detectedSheetId = (acc && acc.sheetId) ? acc.sheetId : "";
         let connectionError = "";
 
@@ -503,7 +511,7 @@
     function abrirArchivoSheetEnGoogleDrive({ forceOpen = false } = {}) {
         const acc = getLinkedGmailAccount();
         const sheetName = (acc && acc.sheetName) ? acc.sheetName : "Web_Alfas_2026";
-        const hasValidDocsUrl = acc && acc.sheetUrl && acc.sheetUrl.includes("docs.google.com/spreadsheets");
+        const hasValidDocsUrl = Boolean(acc && isSafeSheetsUrl(acc.sheetUrl));
         const targetUrl = hasValidDocsUrl
             ? acc.sheetUrl
             : `https://drive.google.com/drive/search?q=${encodeURIComponent(sheetName)}`;
@@ -520,7 +528,7 @@
         }
 
         if (typeof window !== 'undefined' && typeof window.open === 'function') {
-            window.open(targetUrl, '_blank');
+            window.open(targetUrl, '_blank', 'noopener,noreferrer');
             return { opened: true, url: targetUrl, alreadyOpenedOnce: false };
         }
 
@@ -537,7 +545,7 @@
         const acc = getLinkedGmailAccount();
         const cleanEmail = String(email || (acc ? acc.email : "") || "").trim().toLowerCase();
         const cleanSheet = sheetName || (acc ? acc.sheetName : "") || `Web_Alfas_2026_${(cleanEmail.split('@')[0] || 'Oficial')}`;
-        if (acc && acc.sheetUrl && acc.sheetUrl.includes("docs.google.com/spreadsheets")) {
+        if (acc && isSafeSheetsUrl(acc.sheetUrl)) {
             return acc.sheetUrl;
         }
         return `https://drive.google.com/drive/search?q=${encodeURIComponent(cleanSheet)}`;
@@ -577,7 +585,7 @@
             : `Web_Alfas_2026_${cleanEmail.split('@')[0]}`;
         const policiaTitular = opts.policiaTitular || (existingAcc ? existingAcc.policiaTitular : "");
         const driveSearchUrl = `https://drive.google.com/drive/search?q=${encodeURIComponent(sheetTitle)}`;
-        const sheetUrl = (existingAcc && existingAcc.sheetUrl && existingAcc.sheetUrl.includes("docs.google.com/spreadsheets"))
+        const sheetUrl = (existingAcc && isSafeSheetsUrl(existingAcc.sheetUrl))
             ? existingAcc.sheetUrl
             : driveSearchUrl;
 

@@ -1,4 +1,4 @@
-# ==============================================================================
+﻿# ==============================================================================
 # Script Automatizado de Generación de APK Android (Capacitor + Gradle)
 # Sistema de Gestión de Servicios Adicionales (Alfas)
 # Nota: Soporta ejecución desde Google Drive File Stream (G:\) compilando
@@ -49,6 +49,15 @@ try {
 
     Write-Host "5. Sincronizando activos web y plugins SQLite hacia proyecto Android..." -ForegroundColor Cyan
     npx.cmd cap sync android
+
+    # Endurecer AndroidManifest.xml (allowBackup=false y usesCleartextTraffic=false)
+    $ManifestPath = Join-Path $BuildDir "android\app\src\main\AndroidManifest.xml"
+    if (Test-Path $ManifestPath) {
+        $mXml = Get-Content $ManifestPath -Raw
+        $mXml = $mXml -replace '\s+android:allowBackup="[^"]*"', '' -replace '\s+android:usesCleartextTraffic="[^"]*"', ''
+        $mXml = $mXml -replace '<application', '<application android:allowBackup="false" android:usesCleartextTraffic="false"'
+        Set-Content -Path $ManifestPath -Value $mXml -Encoding UTF8
+    }
 
     # Garantizar nombre visible "Alfas" en el ícono de Android
     $StringsXmlPath = Join-Path $BuildDir "android\app\src\main\res\values\strings.xml"

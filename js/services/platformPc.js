@@ -57,7 +57,7 @@
         }
 
         if (blobUrl && typeof window !== 'undefined') {
-            window.open(blobUrl, '_blank');
+            window.open(blobUrl, '_blank', 'noopener,noreferrer');
             return true;
         }
         if (jsPdfDoc) {
@@ -95,7 +95,7 @@
 
         const textoWa = encodeURIComponent("📅 Adjunto captura del Calendario de Servicios Adicionales (Web Alfas 2026).");
         if (typeof window !== 'undefined') {
-            window.open(`https://api.whatsapp.com/send?text=${textoWa}`, '_blank');
+            window.open(`https://api.whatsapp.com/send?text=${textoWa}`, '_blank', 'noopener,noreferrer');
         }
         return { ok: true, mode: 'pc-download-whatsapp-web' };
     }

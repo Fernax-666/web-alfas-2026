@@ -194,6 +194,51 @@
         return /^[a-z0-9._%+\-]+@(gmail\.com|googlemail\.com|[a-z0-9.\-]+\.[a-z]{2,})$/.test(clean);
     }
 
+    /**
+     * Valida estrictamente que una URL pertenezca a Google Sheets HTTPS oficial.
+     * Previene Open Redirect y esquemas peligrosos como `javascript:` o `data:`.
+     * @param {unknown} urlStr
+     * @returns {boolean}
+     */
+    function isValidGoogleSheetsUrl(urlStr) {
+        if (!urlStr || typeof urlStr !== 'string') return false;
+        const clean = urlStr.trim();
+        return /^https:\/\/docs\.google\.com\/spreadsheets\/d\/[a-zA-Z0-9_-]{10,}(?:\/[^\s"'<>]*)?$/.test(clean);
+    }
+
+    /**
+     * Valida que una imagen codificada sea exclusivamente un DataURL raster seguro (PNG/JPG/WEBP/GIF),
+     * bloqueando SVG con scripts o HTML embebido.
+     * @param {unknown} dataUrl
+     * @returns {boolean}
+     */
+    function isSafeImageDataUrl(dataUrl) {
+        if (!dataUrl || typeof dataUrl !== 'string') return false;
+        const clean = dataUrl.trim();
+        return /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i.test(clean);
+    }
+
+    /**
+     * Parsea JSON de fuentes externas protegiendo contra Prototype Pollution (`__proto__`, `constructor`, `prototype`).
+     * @param {string} jsonStr
+     * @param {any} [fallback=null]
+     * @returns {any}
+     */
+    function safeJsonParseString(jsonStr, fallback = null) {
+        try {
+            if (typeof jsonStr !== 'string' || !jsonStr.trim()) return fallback;
+            const parsed = JSON.parse(jsonStr, (propKey, propValue) => {
+                if (propKey === '__proto__' || propKey === 'constructor' || propKey === 'prototype') {
+                    return undefined;
+                }
+                return propValue;
+            });
+            return (parsed !== null && parsed !== undefined) ? parsed : fallback;
+        } catch (_) {
+            return fallback;
+        }
+    }
+
     function safeParse(storageObj, key, fallback) {
         try {
             let rawData = null;
@@ -517,6 +562,9 @@
         sanitizeColor,
         ensureDistinctEventColor,
         isValidGmailAddress,
+        isValidGoogleSheetsUrl,
+        isSafeImageDataUrl,
+        safeJsonParseString,
         safeParse,
         validateServicioRecord,
         normalizeTurnoValue,

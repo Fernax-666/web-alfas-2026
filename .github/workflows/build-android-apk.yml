@@ -45,6 +45,10 @@ jobs:
             npx cap add android
           fi
           npx cap sync android
+          # Endurecer AndroidManifest.xml (allowBackup=false y usesCleartextTraffic=false)
+          if [ -f "android/app/src/main/AndroidManifest.xml" ]; then
+            node -e 'const fs=require("fs"),p="android/app/src/main/AndroidManifest.xml";let x=fs.readFileSync(p,"utf8");x=x.replace(/\s+android:allowBackup="[^"]*"/g,"").replace(/\s+android:usesCleartextTraffic="[^"]*"/g,"").replace("<application",`<application android:allowBackup="false" android:usesCleartextTraffic="false"`);fs.writeFileSync(p,x,"utf8");'
+          fi
           # Garantizar que el nombre visible en el icono de Android al instalar sea exactamente "Alfas"
           if [ -f "android/app/src/main/res/values/strings.xml" ]; then
             sed -i 's|<string name="app_name">.*</string>|<string name="app_name">Alfas</string>|g' android/app/src/main/res/values/strings.xml

@@ -163,12 +163,14 @@
             const totalTurnosCargados = Math.max(countLocal, countCal);
             const isLoaded = totalTurnosCargados > 0;
             const isCurrent = empName === empActual;
-            const empColor = Utils.getEmpresaColor ? Utils.getEmpresaColor(empName) : '#2563eb';
+            const empColor = Utils.sanitizeColor
+                ? Utils.sanitizeColor(Utils.getEmpresaColor ? Utils.getEmpresaColor(empName) : '#2563eb', '#2563eb')
+                : '#2563eb';
 
             html += `
                 <button type="button" class="precarton-chip ${isLoaded ? 'loaded' : ''} ${isCurrent ? 'current' : ''}"
                         style="border-left: 4px solid ${empColor}"
-                        onclick="seleccionarEmpresaRapido('${escapeHTML(empName)}')">
+                        data-emp-name="${escapeHTML(empName)}">
                     <span>${isLoaded ? '✅' : '➕'} ${escapeHTML(empName)}</span>
                     <span>(${totalTurnosCargados})</span>
                 </button>
@@ -177,6 +179,11 @@
 
         html += `</div>`;
         cont.innerHTML = html;
+        cont.querySelectorAll('button[data-emp-name]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                seleccionarEmpresaRapido(btn.dataset.empName || '');
+            });
+        });
     }
 
     function seleccionarEmpresaRapido(empName) {
@@ -488,10 +495,22 @@
     function procesarImagenPrecartonSeleccionada(evt) {
         const file = evt && evt.target && evt.target.files ? evt.target.files[0] : null;
         if (!file) return;
+        if (file.type && !/^image\/(png|jpeg|jpg|webp|gif)$/i.test(file.type)) {
+            evt.target.value = "";
+            return mostrarNotificacion("Formato de imagen no permitido (solo PNG, JPG, WEBP o GIF)", "var(--danger)");
+        }
+        if (file.size && file.size > 8 * 1024 * 1024) {
+            evt.target.value = "";
+            return mostrarNotificacion("La imagen supera el máximo permitido de 8 MB", "var(--warning)");
+        }
 
         const reader = new FileReader();
         reader.onload = function (e) {
-            _fotoTemporalDataUrl = e.target.result;
+            const rawDataUrl = e && e.target ? e.target.result : "";
+            if (Utils.isSafeImageDataUrl && !Utils.isSafeImageDataUrl(rawDataUrl)) {
+                return mostrarNotificacion("Archivo de imagen inválido o inseguro", "var(--danger)");
+            }
+            _fotoTemporalDataUrl = rawDataUrl;
             const previewImg = document.getElementById("previewFotoPrecartonImg");
             if (previewImg) previewImg.src = _fotoTemporalDataUrl;
 
@@ -621,6 +640,9 @@
         const titEl = document.getElementById("tituloVisorImagenPrecarton");
         const subEl = document.getElementById("subtituloVisorImagenPrecarton");
         if (!modal || !imgEl) return;
+        if (Utils.isSafeImageDataUrl && !Utils.isSafeImageDataUrl(found.dataUrl)) {
+            return mostrarNotificacion("La imagen almacenada no tiene un formato seguro", "var(--danger)");
+        }
 
         imgEl.src = found.dataUrl;
         if (titEl) titEl.textContent = `📸 ${found.nombre}`;
@@ -683,28 +705,49 @@
             cont.innerHTML = `
                 <div style="grid-column: 1 / -1; padding: 10px; text-align: center; font-size: 0.78rem; color: var(--text-muted); border: 1px dashed var(--border); border-radius: 8px;">
                     No hay imágenes guardadas para <b>${escapeHTML(empActual)}</b> en <b>${escapeHTML(mesLabel)} ${escapeHTML(anioActual)}</b>.
-                    <button type="button" class="btn-outline" style="margin-left:8px; min-height:28px !important; padding:2px 8px !important; font-size:0.72rem !important;" onclick="cambiarModoFiltroFotosPrecarton('todas'); document.getElementById('filtroModoGaleriaFotos').value='todas';">Ver todas (${todasLasFotos.length})</button>
+                    <button type="button" class="btn-outline" data-action="show-all-fotos" style="margin-left:8px; min-height:28px !important; padding:2px 8px !important; font-size:0.72rem !important;">Ver todas (${todasLasFotos.length})</button>
                 </div>
             `;
+            const showAllBtn = cont.querySelector('[data-action="show-all-fotos"]');
+            if (showAllBtn) {
+                showAllBtn.addEventListener('click', () => {
+                    cambiarModoFiltroFotosPrecarton('todas');
+                    const selFiltro = document.getElementById('filtroModoGaleriaFotos');
+                    if (selFiltro) selFiltro.value = 'todas';
+                });
+            }
             return;
         }
 
         cont.innerHTML = fotosFiltradas.map(f => {
             const badgeMesAnio = (f.mesNombre && f.anio) ? `${f.mesNombre} ${f.anio}` : f.fechaCaptura;
+            const safeImgSrc = (!Utils.isSafeImageDataUrl || Utils.isSafeImageDataUrl(f.dataUrl)) ? f.dataUrl : '';
+            const safeId = escapeHTML(f.id);
             return `
             <div class="captura-item-card">
-                <img src="${escapeHTML(f.dataUrl)}" alt="${escapeHTML(f.nombre)}" title="Toque para abrir en pantalla completa" onclick="abrirVisorImagenPrecartonCompleta('${escapeHTML(f.id)}')">
+                <img src="${escapeHTML(safeImgSrc)}" alt="${escapeHTML(f.nombre)}" title="Toque para abrir en pantalla completa" data-action="open-foto" data-foto-id="${safeId}">
                 <div class="captura-item-meta">
                     <strong>${escapeHTML(f.nombre)}</strong>
                     <span class="font-muted-sub">${escapeHTML(f.empresa || '')} • ${escapeHTML(badgeMesAnio)}</span>
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px; margin-top:2px;">
-                        <button type="button" class="btn-primary" style="min-height:28px !important; padding:2px 6px !important; font-size:0.68rem !important;" onclick="abrirVisorImagenPrecartonCompleta('${escapeHTML(f.id)}')">🔍 Ampliar</button>
-                        <button type="button" class="btn-danger" style="min-height:28px !important; padding:2px 6px !important; font-size:0.68rem !important;" onclick="eliminarFotoPrecartonGuardada('${escapeHTML(f.id)}')">🗑️ Borrar</button>
+                        <button type="button" class="btn-primary" style="min-height:28px !important; padding:2px 6px !important; font-size:0.68rem !important;" data-action="open-foto" data-foto-id="${safeId}">🔍 Ampliar</button>
+                        <button type="button" class="btn-danger" style="min-height:28px !important; padding:2px 6px !important; font-size:0.68rem !important;" data-action="delete-foto" data-foto-id="${safeId}">🗑️ Borrar</button>
                     </div>
                 </div>
             </div>
             `;
         }).join("");
+
+        cont.querySelectorAll('[data-action="open-foto"]').forEach(el => {
+            el.addEventListener('click', () => {
+                abrirVisorImagenPrecartonCompleta(el.dataset.fotoId || '');
+            });
+        });
+        cont.querySelectorAll('[data-action="delete-foto"]').forEach(el => {
+            el.addEventListener('click', () => {
+                eliminarFotoPrecartonGuardada(el.dataset.fotoId || '');
+            });
+        });
     }
 
     function persistirPlanillaActual(silent = false) {
