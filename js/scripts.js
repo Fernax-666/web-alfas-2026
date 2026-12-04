@@ -192,6 +192,8 @@ let calendar = null;
 let _currentMobileTab = 'agenda';
 let _periodoRapidoHistorial = 'mensual';
 let _servicioPendienteEliminar = null;
+let _fechaModalDetalleDia = "";
+const DIAS_SEMANA_MODAL = ['DOMINGO', 'LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO'];
 const DELETED_TOMBSTONES_KEY = 'alfa_deleted_servicios_tombstones';
 const FIRST_RUN_ONBOARDING_KEY = 'alfa_first_run_onboarding_done';
 const LOCAL_TITULAR_KEY = 'alfa_usuario_titular_local';
@@ -804,34 +806,14 @@ function initCalendar() {
             return isPastMonth ? ['event-past-month'] : [];
         },
         dateClick: function (info) {
-            window.fechaSeleccionada = info.dateStr;
-            const inputFecha = document.getElementById("inputFechaServicio");
-            if (inputFecha) inputFecha.value = info.dateStr;
-            const tituloEl = document.getElementById("fechaTitulo");
-            if (tituloEl) tituloEl.textContent = "Nuevo Servicio: " + info.dateStr;
-            preseleccionarPoliciaTitularEnFormulario();
-            actualizarCategoriaAuto();
-            abrirModal('modalServicio');
+            abrirModalDetalleDiaCalendario(info.dateStr);
         },
         eventClick: function (info) {
             if (info && info.jsEvent && typeof info.jsEvent.stopPropagation === 'function') {
                 info.jsEvent.stopPropagation();
             }
-            const evInfo = extractStructuredEventInfo(info.event);
-            const props = info.event.extendedProps || {};
-            const policia = props.policia || evInfo.policiaLargo;
-            const empresa = props.empresa || evInfo.empresa;
-            const turno = props.turno || "";
             const fecha = info.event.startStr ? String(info.event.startStr).split("T")[0] : getLocalYMD(info.event.start);
-
-            solicitarConfirmacionEliminarServicio({
-                fecha,
-                policia,
-                empresa,
-                turno,
-                labelPolicia: evInfo.policiaLargo,
-                labelHorario: evInfo.horarioLargo
-            });
+            abrirModalDetalleDiaCalendario(fecha);
         },
         datesSet: function () {
             setTimeout(() => autoFitCalendarNoScroll(), 40);
@@ -847,6 +829,172 @@ function initCalendar() {
         }
         autoFitCalendarNoScroll();
     }, 80);
+}
+
+/**
+ * Formatea una fecha ISO ("2026-12-26") al encabezado del Modal del Día ("SABADO 26-12-2026").
+ * @param {string} fechaIso
+ * @returns {string}
+ */
+function formatFechaTituloModalDia(fechaIso) {
+    const clean = String(fechaIso || "").split("T")[0].trim();
+    const m = clean.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return clean.toUpperCase();
+    const dObj = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const diaNombre = DIAS_SEMANA_MODAL[dObj.getDay()] || "";
+    return `${diaNombre} ${m[3]}-${m[2]}-${m[1]}`;
+}
+
+/**
+ * Formatea un turno ("07-15", "23-07") al formato claro del Modal del Día ("07Hs - 15Hs").
+ * @param {string} turnoRaw
+ * @returns {string}
+ */
+function formatTurnoModalDia(turnoRaw) {
+    const norm = Utils.normalizeTurnoValue ? Utils.normalizeTurnoValue(turnoRaw) : String(turnoRaw || "").trim();
+    const clean = norm.replace(/hs/gi, '').replace(/\s+a\s+/gi, '-').trim();
+    if (!clean.includes('-')) return norm;
+    const parts = clean.split('-').map(p => p.trim());
+    if (parts.length >= 2 && parts[0] && parts[1]) {
+        return `${parts[0].padStart(2, '0')}Hs - ${parts[1].padStart(2, '0')}Hs`;
+    }
+    return norm;
+}
+
+function getTurnoStartHourOrder(turnoRaw) {
+    const norm = Utils.normalizeTurnoValue ? Utils.normalizeTurnoValue(turnoRaw) : String(turnoRaw || "").trim();
+    const m = norm.match(/(\d{1,2})/);
+    return m ? parseInt(m[1], 10) : 99;
+}
+
+/**
+ * Abre el modal ampliado con todos los turnos de un día al presionar sobre esa fecha en el Calendario.
+ * Muestra en verde los turnos del titular y en gris los turnos de compañeros (PRECARTON), ordenados por horario.
+ * @param {string} fechaIso
+ */
+function abrirModalDetalleDiaCalendario(fechaIso) {
+    const cleanFecha = String(fechaIso || "").split("T")[0].trim();
+    if (!cleanFecha) return;
+    _fechaModalDetalleDia = cleanFecha;
+
+    const modal = document.getElementById("modalDetalleDiaCalendario");
+    const tituloEl = document.getElementById("tituloDetalleDiaCalendario");
+    const cuerpoEl = document.getElementById("cuerpoDetalleDiaCalendario");
+    if (!modal || !cuerpoEl) return;
+
+    if (tituloEl) {
+        tituloEl.textContent = formatFechaTituloModalDia(cleanFecha);
+    }
+
+    const empFiltro = document.getElementById("filtroCalEmpresa") ? document.getElementById("filtroCalEmpresa").value : "";
+    const titularNorm = obtenerPoliciaTitularPredefinido().toLowerCase();
+
+    const rawEvents = calendar && typeof calendar.getEvents === 'function'
+        ? calendar.getEvents()
+        : [...safeParse("eventos", []), ...buildPrecartonCalendarEvents(Storage.loadPrecartonRegistros ? Storage.loadPrecartonRegistros() : [])];
+
+    const itemsDia = [];
+    const seenKeys = new Set();
+
+    rawEvents.forEach(ev => {
+        const evFecha = ev.startStr
+            ? String(ev.startStr).split("T")[0]
+            : (ev.start instanceof Date ? getLocalYMD(ev.start) : String(ev.start || "").split("T")[0]);
+        if (evFecha !== cleanFecha) return;
+
+        const props = ev.extendedProps || {};
+        const empresa = String(props.empresa || "").trim();
+        const policia = String(props.policia || "").trim();
+        const turno = Utils.normalizeTurnoValue ? Utils.normalizeTurnoValue(props.turno || "") : String(props.turno || "").trim();
+        if (!empresa || !policia) return;
+        if (empFiltro && empresa !== empFiltro) return;
+
+        const key = `${empresa.toUpperCase()}_${policia.toUpperCase()}_${turno}`;
+        if (seenKeys.has(key)) return;
+        seenKeys.add(key);
+
+        const isPrecartonOtro = Boolean(props.isPrecartonOtro) || (Boolean(titularNorm) && policia.toLowerCase() !== titularNorm);
+        itemsDia.push({
+            empresa,
+            policia,
+            turno,
+            isTitular: !isPrecartonOtro,
+            orderHour: getTurnoStartHourOrder(turno)
+        });
+    });
+
+    itemsDia.sort((a, b) => a.orderHour - b.orderHour || a.empresa.localeCompare(b.empresa));
+
+    cuerpoEl.innerHTML = "";
+    if (itemsDia.length === 0) {
+        const emptyDiv = document.createElement("div");
+        emptyDiv.className = "day-detail-empty";
+        emptyDiv.textContent = "Sin servicios registrados para este día.";
+        cuerpoEl.appendChild(emptyDiv);
+    } else {
+        itemsDia.forEach(item => {
+            const card = document.createElement("div");
+            card.className = `day-detail-shift-card ${item.isTitular ? 'is-titular' : 'is-companero'}`;
+
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "day-detail-del-btn";
+            delBtn.title = "Eliminar este turno";
+            delBtn.setAttribute("aria-label", `Eliminar turno de ${item.policia}`);
+            delBtn.textContent = "🗑️";
+            delBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                cerrarModalDetalleDiaCalendario();
+                solicitarConfirmacionEliminarServicio({
+                    fecha: cleanFecha,
+                    policia: item.policia,
+                    empresa: item.empresa,
+                    turno: item.turno,
+                    labelPolicia: item.policia,
+                    labelHorario: formatTurnoModalDia(item.turno)
+                });
+            });
+
+            const empEl = document.createElement("div");
+            empEl.className = "day-detail-emp";
+            empEl.textContent = item.empresa;
+
+            const timeEl = document.createElement("div");
+            timeEl.className = "day-detail-time";
+            timeEl.textContent = formatTurnoModalDia(item.turno);
+
+            const polEl = document.createElement("div");
+            polEl.className = "day-detail-pol";
+            polEl.textContent = item.policia;
+
+            card.appendChild(delBtn);
+            card.appendChild(empEl);
+            card.appendChild(timeEl);
+            card.appendChild(polEl);
+            cuerpoEl.appendChild(card);
+        });
+    }
+
+    modal.style.display = "flex";
+}
+
+function cerrarModalDetalleDiaCalendario(evt) {
+    if (evt && evt.target && evt.target.id !== "modalDetalleDiaCalendario") return;
+    const modal = document.getElementById("modalDetalleDiaCalendario");
+    if (modal) modal.style.display = "none";
+}
+
+function agregarTurnoDesdeModalDia() {
+    const targetDate = _fechaModalDetalleDia || getLocalYMD(new Date());
+    cerrarModalDetalleDiaCalendario();
+    window.fechaSeleccionada = targetDate;
+    const inputFecha = document.getElementById("inputFechaServicio");
+    if (inputFecha) inputFecha.value = targetDate;
+    const tituloEl = document.getElementById("fechaTitulo");
+    if (tituloEl) tituloEl.textContent = "Nuevo Servicio: " + targetDate;
+    preseleccionarPoliciaTitularEnFormulario();
+    actualizarCategoriaAuto();
+    abrirModal('modalServicio');
 }
 
 /**
@@ -2183,6 +2331,11 @@ if (typeof module !== 'undefined' && module.exports) {
         irAConfiguracionPrimerInicio,
         shouldAutoSyncCloudNow,
         cargarDesdeBaseLocal,
+        formatFechaTituloModalDia,
+        formatTurnoModalDia,
+        abrirModalDetalleDiaCalendario,
+        cerrarModalDetalleDiaCalendario,
+        agregarTurnoDesdeModalDia,
         CLOUD_LAST_PULL_TS_KEY,
         CLOUD_PERIODIC_PULL_INTERVAL_MS,
         FIRST_RUN_ONBOARDING_KEY,

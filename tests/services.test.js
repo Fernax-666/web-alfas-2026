@@ -464,6 +464,33 @@ async function runTestSuite() {
         "Referencias eliminadas por completo y auto-ajuste de densidad (autoFitCalendarNoScroll) activo para que entren todas las semanas sin scroll ni cortes"
     );
 
+    // 16. Banner rojo grande de progreso de subida a Google Sheets (Imagen 1) y Modal de Detalle del Día en Agenda (Imagen 2)
+    assertEqual(
+        configHtml.includes('id="progresoSubidaNubeSheets" class="upload-progress-banner') &&
+        stylesCss.includes('.upload-progress-banner.is-uploading') &&
+        stylesCss.includes('background: #dc2626;') &&
+        stylesCss.includes('color: #ffffff;'),
+        true,
+        "El banner de progreso al subir a Google Sheets es grande con fondo rojo (#dc2626) y letras blancas"
+    );
+    assertEqual(
+        indexHtml.includes('id="modalDetalleDiaCalendario"') &&
+        indexHtml.includes('id="tituloDetalleDiaCalendario"') &&
+        indexHtml.includes('id="cuerpoDetalleDiaCalendario"') &&
+        stylesCss.includes('.day-detail-shift-card.is-titular') &&
+        stylesCss.includes('.day-detail-shift-card.is-companero'),
+        true,
+        "index.html y styles.css implementan el Modal de Detalle del Día en el calendario (tarjetas verde titular y gris compañero)"
+    );
+    assertEqual(
+        Scripts.formatFechaTituloModalDia("2026-12-26") === "SABADO 26-12-2026" &&
+        Scripts.formatTurnoModalDia("07-15") === "07Hs - 15Hs" &&
+        Scripts.formatTurnoModalDia("15-23") === "15Hs - 23Hs" &&
+        Scripts.formatTurnoModalDia("23-07") === "23Hs - 07Hs",
+        true,
+        "El Modal de Detalle del Día formatea fecha ('SABADO 26-12-2026') y turnos ('07Hs - 15Hs', '15Hs - 23Hs', '23Hs - 07Hs') exactamente como la muestra"
+    );
+
     console.log(`\n=== RESUMEN FINAL QA V16: ${passed} PASARON | ${failed} FALLARON ===`);
     return failed === 0;
 }

@@ -1491,12 +1491,16 @@
 
         if (btnSubir) {
             btnSubir.disabled = true;
-            btnSubir.textContent = "⏳ Subiendo 4 solapas a Google Sheets...";
+            btnSubir.textContent = "⏳ Subiendo 5 solapas a Google Sheets...";
         }
         if (boxProgreso) {
             boxProgreso.style.display = "block";
-            boxProgreso.classList.remove("display-none");
-            boxProgreso.textContent = "☁️ Preparando copia de seguridad local hacia las 4 solapas de tu Google Sheets...";
+            boxProgreso.classList.remove("display-none", "is-done", "is-error");
+            boxProgreso.classList.add("is-uploading");
+            boxProgreso.textContent = "☁️ Preparando copia de seguridad local hacia las 5 solapas de tu Google Sheets...";
+            if (typeof boxProgreso.scrollIntoView === 'function') {
+                boxProgreso.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
         }
 
         const evs = safeParse("eventos", []);
@@ -1509,6 +1513,8 @@
             precarton: Array.isArray(precartonRegs) ? precartonRegs : [],
             onProgress: (info) => {
                 if (boxProgreso && info && info.message) {
+                    boxProgreso.classList.remove("is-done", "is-error");
+                    boxProgreso.classList.add("is-uploading");
                     boxProgreso.textContent = info.message;
                 }
             }
@@ -1516,11 +1522,13 @@
 
         if (btnSubir) {
             btnSubir.disabled = false;
-            btnSubir.textContent = textoOriginalBtn || "☁️ Subir Base Local a Google Sheets (4 Solapas)";
+            btnSubir.textContent = textoOriginalBtn || "☁️ Subir Base Local a Google Sheets (5 Solapas)";
         }
 
         if (res && res.ok) {
             if (boxProgreso) {
+                boxProgreso.classList.remove("is-uploading", "is-error");
+                boxProgreso.classList.add("is-done");
                 boxProgreso.textContent = res.message;
             }
             cargarEstadoCuentaGmailUI();
@@ -1528,6 +1536,8 @@
             mostrarNotificacion(res.message, "var(--secondary)");
         } else {
             if (boxProgreso) {
+                boxProgreso.classList.remove("is-uploading", "is-done");
+                boxProgreso.classList.add("is-error");
                 boxProgreso.textContent = (res && res.message) || "No se pudo completar la subida a Google Sheets";
             }
             mostrarNotificacion((res && res.message) || "Error al subir datos a Google Sheets", "var(--danger)");

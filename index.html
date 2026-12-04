@@ -35,17 +35,17 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
   <!-- Custom Styles & Modular Scripts -->
-  <link rel="stylesheet" href="css/styles.css?v=46">
-  <script src="js/utils/helpers.js?v=46"></script>
-  <script src="js/services/calculator.js?v=46"></script>
-  <script src="js/services/database.js?v=46"></script>
-  <script src="js/services/storage.js?v=46"></script>
-  <script src="js/services/cloudSync.js?v=46"></script>
-  <script src="js/services/exporter.js?v=46"></script>
-  <script src="js/services/platformPc.js?v=46"></script>
-  <script src="js/services/platformApk.js?v=46"></script>
-  <script src="js/services/notifications.js?v=46"></script>
-  <script src="js/scripts.js?v=46"></script>
+  <link rel="stylesheet" href="css/styles.css?v=47">
+  <script src="js/utils/helpers.js?v=47"></script>
+  <script src="js/services/calculator.js?v=47"></script>
+  <script src="js/services/database.js?v=47"></script>
+  <script src="js/services/storage.js?v=47"></script>
+  <script src="js/services/cloudSync.js?v=47"></script>
+  <script src="js/services/exporter.js?v=47"></script>
+  <script src="js/services/platformPc.js?v=47"></script>
+  <script src="js/services/platformApk.js?v=47"></script>
+  <script src="js/services/notifications.js?v=47"></script>
+  <script src="js/scripts.js?v=47"></script>
 </head>
 
 <body data-mobile-tab="agenda">
@@ -331,6 +331,22 @@
       <span>Config.</span>
     </a>
   </nav>
+
+  <!-- MODAL DETALLE DEL DÍA DEL CALENDARIO (AL PRESIONAR SOBRE UN DÍA EN AGENDA) -->
+  <div id="modalDetalleDiaCalendario" class="modal-overlay" onclick="cerrarModalDetalleDiaCalendario(event)">
+    <div class="modal day-detail-modal-card">
+      <div class="day-detail-header">
+        <span id="tituloDetalleDiaCalendario" class="day-detail-title">DIA</span>
+      </div>
+      <div id="cuerpoDetalleDiaCalendario" class="day-detail-body"></div>
+      <div class="day-detail-footer">
+        <button type="button" id="btnAgregarTurnoDesdeDia" class="btn-primary day-detail-btn-add"
+          onclick="agregarTurnoDesdeModalDia()">+ Agregar Turno</button>
+        <button type="button" class="btn-outline day-detail-btn-close"
+          onclick="cerrarModalDetalleDiaCalendario()">Cerrar</button>
+      </div>
+    </div>
+  </div>
 
   <!-- MODAL SERVICIO -->
   <div id="modalServicio" class="modal-overlay">

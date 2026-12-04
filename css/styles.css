@@ -1118,6 +1118,167 @@ body.pdf-mode .event-past-month { opacity: 1 !important; }
     background: #dbeafe;
     color: #1d4ed8;
 }
+
+/* Banner prominente de progreso al subir datos a Google Sheets (rojo con letras blancas mientras carga) */
+.upload-progress-banner {
+    padding: 15px 16px;
+    border-radius: 10px;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.35;
+    text-align: center;
+    color: #ffffff;
+    background: #dc2626;
+    border: 2px solid #b91c1c;
+    box-shadow: 0 6px 18px rgba(220, 38, 38, 0.34);
+    letter-spacing: 0.01em;
+}
+
+.upload-progress-banner.is-uploading {
+    background: #dc2626;
+    border-color: #b91c1c;
+    color: #ffffff;
+    animation: alfaUploadPulse 1.4s ease-in-out infinite;
+}
+
+.upload-progress-banner.is-done {
+    background: #16a34a;
+    border-color: #15803d;
+    color: #ffffff;
+    box-shadow: 0 6px 18px rgba(22, 163, 74, 0.28);
+    animation: none;
+}
+
+.upload-progress-banner.is-error {
+    background: #991b1b;
+    border-color: #7f1d1d;
+    color: #ffffff;
+    animation: none;
+}
+
+@keyframes alfaUploadPulse {
+    0%, 100% { box-shadow: 0 6px 18px rgba(220, 38, 38, 0.34); }
+    50% { box-shadow: 0 8px 26px rgba(220, 38, 38, 0.62); }
+}
+
+/* Modal de Detalle del Día en el Calendario (al tocar cualquier día en la solapa Agenda) */
+.day-detail-modal-card {
+    padding: 0;
+    max-width: 390px;
+    width: 92%;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 18px 42px rgba(15, 23, 42, 0.38);
+}
+
+.day-detail-header {
+    background: #1971c2;
+    color: #ffffff;
+    padding: 14px 16px;
+    text-align: center;
+}
+
+.day-detail-title {
+    display: block;
+    font-size: 1.34rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.day-detail-body {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 64dvh;
+    overflow-y: auto;
+    background: var(--bg-card);
+}
+
+.day-detail-shift-card {
+    position: relative;
+    border-radius: 14px;
+    padding: 14px 18px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.12);
+}
+
+.day-detail-shift-card.is-titular {
+    background: #009933;
+    color: #ffffff;
+}
+
+.day-detail-shift-card.is-companero {
+    background: #c5bbb8;
+    color: #1e293b;
+}
+
+.day-detail-emp {
+    font-size: 1.24rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.day-detail-time {
+    font-size: 1.18rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.day-detail-pol {
+    font-size: 1.22rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.day-detail-del-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 30px;
+    height: 30px;
+    min-height: 30px !important;
+    padding: 0 !important;
+    border-radius: 50%;
+    border: none;
+    background: rgba(15, 23, 42, 0.16);
+    color: inherit;
+    font-size: 0.86rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.day-detail-empty {
+    padding: 22px 12px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.94rem;
+    font-weight: 500;
+}
+
+.day-detail-footer {
+    display: flex;
+    gap: 8px;
+    padding: 10px 12px 12px;
+    border-top: 1px solid var(--border);
+    background: var(--bg-card);
+}
+
+.day-detail-btn-add {
+    flex: 1;
+}
+
+.day-detail-btn-close {
+    min-width: 96px;
+}
 .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 6px; }
 .margin-0 { margin: 0 !important; }
 .flex-center-gap-10 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

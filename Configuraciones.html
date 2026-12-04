@@ -14,18 +14,18 @@
   <link rel="apple-touch-icon" href="img/icons/p1_icon_3.png">
   <!-- SheetJS (XLSX) para generar el archivo físico de 4 solapas (servicios, POLICIA, EMPRESAS, TARIFAS) compatible con Google Sheets / Drive -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="css/styles.css?v=46">
-  <script src="js/utils/buildInfo.js?v=46"></script>
-  <script src="js/utils/helpers.js?v=46"></script>
-  <script src="js/services/calculator.js?v=46"></script>
-  <script src="js/services/database.js?v=46"></script>
-  <script src="js/services/storage.js?v=46"></script>
-  <script src="js/services/cloudSync.js?v=46"></script>
-  <script src="js/services/exporter.js?v=46"></script>
-  <script src="js/services/platformPc.js?v=46"></script>
-  <script src="js/services/platformApk.js?v=46"></script>
-  <script src="js/services/notifications.js?v=46"></script>
-  <script src="js/configuraciones.js?v=46"></script>
+  <link rel="stylesheet" href="css/styles.css?v=47">
+  <script src="js/utils/buildInfo.js?v=47"></script>
+  <script src="js/utils/helpers.js?v=47"></script>
+  <script src="js/services/calculator.js?v=47"></script>
+  <script src="js/services/database.js?v=47"></script>
+  <script src="js/services/storage.js?v=47"></script>
+  <script src="js/services/cloudSync.js?v=47"></script>
+  <script src="js/services/exporter.js?v=47"></script>
+  <script src="js/services/platformPc.js?v=47"></script>
+  <script src="js/services/platformApk.js?v=47"></script>
+  <script src="js/services/notifications.js?v=47"></script>
+  <script src="js/configuraciones.js?v=47"></script>
 </head>
 
 <body>
@@ -179,7 +179,8 @@
             accept=".json,application/json,text/plain,*/*" onchange="cargarAlfasJSONConfig(event)">
         </div>
 
-        <div id="progresoSubidaNubeSheets" class="banner-edit gmail-verify-box mb-14 display-none"></div>
+        <div id="progresoSubidaNubeSheets" class="upload-progress-banner mb-14 display-none" role="status"
+          aria-live="polite"></div>
 
         <div id="boxRespaldoJsonDirecto" class="gmail-sync-box mb-14 display-none">
           <h4>📦 Respaldo / Restauración Directa de `alfas.json` (Android APK y Windows PC)</h4>
