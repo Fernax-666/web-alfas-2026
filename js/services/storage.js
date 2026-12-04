@@ -174,19 +174,60 @@
         if (db) db.syncStateToLocalDB({ eventos: eventosList });
     }
 
+    function normalizeTurnoLocal(rawTurno) {
+        if (typeof window !== 'undefined' && window.AlfaUtils && typeof window.AlfaUtils.normalizeTurnoValue === 'function') {
+            return window.AlfaUtils.normalizeTurnoValue(rawTurno);
+        }
+        const str = String(rawTurno || '').trim().replace(/^'+/, '').trim();
+        const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/);
+        if (isoMatch) return `${isoMatch[3]}-${isoMatch[2]}`;
+        const dmyMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-]\d{4}$/);
+        if (dmyMatch) return `${dmyMatch[1].padStart(2, '0')}-${dmyMatch[2].padStart(2, '0')}`;
+        return str;
+    }
+
+    function normalizeAndDedupePrecarton(list) {
+        if (!Array.isArray(list)) return [];
+        const seen = new Set();
+        const out = [];
+        list.forEach(item => {
+            if (!item || typeof item !== 'object') return;
+            const fecha = String(item.fecha || item.Fecha || '').split('T')[0].trim();
+            const empresa = String(item.empresa || item.Empresa || '').trim();
+            const policia = String(item.policia || item.Policia || '').trim();
+            const turno = normalizeTurnoLocal(item.turno || item.Turno || '');
+            if (!fecha || !empresa || !policia) return;
+            const key = `${fecha}_${empresa.toUpperCase()}_${policia.toUpperCase()}_${turno}`;
+            if (seen.has(key)) return;
+            seen.add(key);
+            out.push({
+                dia: String(item.dia || item.Dia || '').trim(),
+                fecha,
+                empresa,
+                policia,
+                turno
+            });
+        });
+        return out;
+    }
+
     function loadPrecartonRegistros() {
         if (typeof localStorage === 'undefined') return [];
         try {
             const raw = localStorage.getItem("precarton_registros");
             const parsed = raw ? JSON.parse(raw) : [];
-            return Array.isArray(parsed) ? parsed : [];
+            const cleaned = normalizeAndDedupePrecarton(parsed);
+            if (Array.isArray(parsed) && cleaned.length !== parsed.length) {
+                localStorage.setItem("precarton_registros", JSON.stringify(cleaned));
+            }
+            return cleaned;
         } catch (_) {
             return [];
         }
     }
 
     function savePrecartonRegistros(precartonList) {
-        const safeList = Array.isArray(precartonList) ? precartonList : [];
+        const safeList = normalizeAndDedupePrecarton(precartonList);
         if (typeof localStorage !== 'undefined') {
             localStorage.setItem("precarton_registros", JSON.stringify(safeList));
         }

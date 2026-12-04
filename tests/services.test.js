@@ -401,6 +401,26 @@ async function runTestSuite() {
         "PRECARTON soporta envío POST (sin límite de URL), respaldo/restauración en alfas.json y verificación de 5 solapas"
     );
 
+    // 14. Prevención de duplicación de turnos nocturnos ("23-07", "22-06") convertidos a fecha ISO por Google Sheets
+    const HelpersMod = require('../js/utils/helpers.js');
+    assertEqual(
+        HelpersMod.normalizeTurnoValue("2026-07-23T03:00:00.000Z") === "23-07" &&
+        HelpersMod.normalizeTurnoValue("2026-06-22T03:00:00.000Z") === "22-06" &&
+        HelpersMod.normalizeTurnoValue("'23-07") === "23-07" &&
+        HelpersMod.formatearTurnoCorto("2026-07-23T03:00:00.000Z") === "23-07hs",
+        true,
+        "normalizeTurnoValue recupera turnos nocturnos convertidos en fecha ISO por Google Sheets ('23-07', '22-06') y elimina apóstrofes"
+    );
+    const dedupNightEvs = Scripts.buildPrecartonCalendarEvents([
+        { dia: "Mar", fecha: "2026-12-01", empresa: "SIGLO21 (P3)", policia: "Bracamonte Jonathan", turno: "2026-07-23T03:00:00.000Z" },
+        { dia: "Mar", fecha: "2026-12-01", empresa: "SIGLO21 (P3)", policia: "Bracamonte Jonathan", turno: "23-07" }
+    ]);
+    assertEqual(
+        dedupNightEvs.length === 1 && dedupNightEvs[0].extendedProps.turno === "23-07",
+        true,
+        "buildPrecartonCalendarEvents deduplica el turno nocturno 23-07 evitando que aparezca repetido como 2026-07hs y 23-07hs"
+    );
+
     console.log(`\n=== RESUMEN FINAL QA V16: ${passed} PASARON | ${failed} FALLARON ===`);
     return failed === 0;
 }

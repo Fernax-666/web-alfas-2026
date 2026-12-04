@@ -788,9 +788,35 @@
         }
     }
 
+    function normalizeTurnoFromCloud(rawTurno) {
+        const utils = getUtilsRef();
+        if (utils && typeof utils.normalizeTurnoValue === 'function') {
+            return utils.normalizeTurnoValue(rawTurno);
+        }
+        const str = String(rawTurno || '').trim().replace(/^'+/, '').trim();
+        const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/);
+        if (isoMatch) return `${isoMatch[3]}-${isoMatch[2]}`;
+        return str;
+    }
+
+    /**
+     * Prefija un apóstrofe en turnos tipo "23-07" o "22-06" para que Google Sheets
+     * los guarde SIEMPRE como texto plano y jamás los convierta en fechas (ej. 23/07/2026).
+     * @param {string} rawTurno
+     * @returns {string}
+     */
+    function escapeTurnoTextForSheets(rawTurno) {
+        const clean = normalizeTurnoFromCloud(rawTurno);
+        if (/^\d{1,2}-\d{1,2}$/.test(clean)) {
+            return `'${clean}`;
+        }
+        return clean;
+    }
+
     async function registrarServicioCloud(payloadData) {
         if (!hasLinkedPersonalCloudAccount()) return false;
         const safeData = sanitizePayloadForSheets(payloadData || {});
+        const safeTurnoSheet = escapeTurnoTextForSheets(safeData.turno || "");
         const ownerEmail = getActiveOwnerEmail();
         try {
             if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -802,11 +828,11 @@
                 fecha: String(safeData.fecha || ""),
                 empresa: String(safeData.empresa || ""),
                 policia: String(safeData.policia || ""),
-                turno: String(safeData.turno || ""),
+                turno: safeTurnoSheet,
                 categoria: String(safeData.categoria || "A"),
                 hora: String(safeData.hora || 8),
                 costo: String(safeData.costo || 0),
-                data: JSON.stringify({ ...safeData, ownerEmail })
+                data: JSON.stringify({ ...safeData, turno: safeTurnoSheet, ownerEmail })
             }).toString();
 
             await fetch(`${getEndpointUrl()}?${queryParams}`, { mode: "no-cors" });
@@ -888,13 +914,26 @@
         const utils = getUtilsRef();
         const sanitize = utils.sanitizeForSpreadsheet || ((v) => v);
         const ownerEmail = getActiveOwnerEmail();
-        const cleanRows = (Array.isArray(precartonList) ? precartonList : []).map(item => ({
-            dia: sanitize(String(item.dia || item.Dia || '')),
-            fecha: sanitize(String(item.fecha || item.Fecha || '').split('T')[0].trim()),
-            empresa: sanitize(String(item.empresa || item.Empresa || '')),
-            policia: sanitize(String(item.policia || item.Policia || '')),
-            turno: sanitize(String(item.turno || item.Turno || ''))
-        })).filter(r => r.fecha && r.empresa && r.policia);
+        const seenPrec = new Set();
+        const cleanRows = [];
+        (Array.isArray(precartonList) ? precartonList : []).forEach(item => {
+            if (!item || typeof item !== 'object') return;
+            const fecha = sanitize(String(item.fecha || item.Fecha || '').split('T')[0].trim());
+            const empresa = sanitize(String(item.empresa || item.Empresa || '').trim());
+            const policia = sanitize(String(item.policia || item.Policia || '').trim());
+            const normTurno = normalizeTurnoFromCloud(item.turno || item.Turno || '');
+            if (!fecha || !empresa || !policia) return;
+            const uniqKey = `${fecha}_${empresa.toUpperCase()}_${policia.toUpperCase()}_${normTurno}`;
+            if (seenPrec.has(uniqKey)) return;
+            seenPrec.add(uniqKey);
+            cleanRows.push({
+                dia: sanitize(String(item.dia || item.Dia || '')),
+                fecha,
+                empresa,
+                policia,
+                turno: escapeTurnoTextForSheets(normTurno)
+            });
+        });
 
         try {
             if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -935,7 +974,10 @@
             if (res.ok) {
                 const data = await res.json();
                 if (Array.isArray(data)) {
-                    return data;
+                    return data.map(row => ({
+                        ...row,
+                        turno: normalizeTurnoFromCloud(row && (row.turno || row.Turno))
+                    }));
                 }
             }
             return null;
@@ -960,7 +1002,10 @@
             if (res.ok) {
                 const data = await res.json();
                 if (Array.isArray(data) && data.length > 0) {
-                    return data;
+                    return data.map(row => ({
+                        ...row,
+                        turno: normalizeTurnoFromCloud(row && (row.turno || row.Turno))
+                    }));
                 }
             }
             return null;

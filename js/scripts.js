@@ -711,7 +711,8 @@ function buildPrecartonCalendarEvents(precartonList) {
         const fecha = String(rec.fecha || rec.Fecha || "").split("T")[0].trim();
         const empresa = String(rec.empresa || rec.Empresa || "").trim();
         const policia = String(rec.policia || rec.Policia || "").trim();
-        const turno = String(rec.turno || rec.Turno || "").trim();
+        const turnoRaw = rec.turno || rec.Turno || "";
+        const turno = Utils.normalizeTurnoValue ? Utils.normalizeTurnoValue(turnoRaw) : String(turnoRaw).trim();
         if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !empresa || !policia) return;
         if (titular && policia.toLowerCase() === titular) return;
 
@@ -1817,14 +1818,18 @@ async function cargarServiciosDesdeCloud() {
                     const mergedMap = new Map();
                     [...remotePrecarton, ...localPrecarton].forEach(r => {
                         if (!r || !r.fecha || !r.policia || !r.empresa) return;
-                        const k = `${String(r.fecha).split("T")[0]}_${String(r.empresa).toUpperCase()}_${String(r.policia).toUpperCase()}_${String(r.turno || '')}`;
+                        const normTurno = Utils.normalizeTurnoValue ? Utils.normalizeTurnoValue(r.turno || r.Turno || "") : String(r.turno || "").trim();
+                        const normFecha = String(r.fecha).split("T")[0].trim();
+                        const normEmp = String(r.empresa).trim();
+                        const normPol = String(r.policia).trim();
+                        const k = `${normFecha}_${normEmp.toUpperCase()}_${normPol.toUpperCase()}_${normTurno}`;
                         if (!mergedMap.has(k)) {
                             mergedMap.set(k, {
                                 dia: r.dia || "",
-                                fecha: String(r.fecha).split("T")[0],
-                                empresa: String(r.empresa).trim(),
-                                policia: String(r.policia).trim(),
-                                turno: String(r.turno || "").trim()
+                                fecha: normFecha,
+                                empresa: normEmp,
+                                policia: normPol,
+                                turno: normTurno
                             });
                         }
                     });

@@ -232,7 +232,7 @@
 
         const policia = String(props.policia || props.Policia || props.policiaNombre || '').trim().slice(0, 120);
         const empresa = String(props.empresa || props.Empresa || '').trim().slice(0, 120);
-        const turno = String(props.turno || props.Turno || '').trim().slice(0, 40);
+        const turno = normalizeTurnoValue(props.turno || props.Turno || '').slice(0, 40);
         const cat = String(props.cat || props.categoria || props.Categoria || 'A').trim().toUpperCase().slice(0, 10);
 
         if (!policia || !empresa) {
@@ -261,9 +261,31 @@
         };
     }
 
+    /**
+     * Normaliza un valor de turno horario y recupera turnos nocturnos (ej. "23-07", "22-06")
+     * que Google Sheets haya convertido automáticamente en fecha ISO (ej. "2026-07-23T03:00:00.000Z" -> "23-07").
+     * También limpia apóstrofes iniciales de escape de texto plano ('23-07 -> 23-07).
+     * @param {unknown} rawTurno
+     * @returns {string}
+     */
+    function normalizeTurnoValue(rawTurno) {
+        if (rawTurno === null || rawTurno === undefined) return "";
+        const str = String(rawTurno).trim().replace(/^'+/, '').trim();
+        if (!str) return "";
+        const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/);
+        if (isoMatch) {
+            return `${isoMatch[3]}-${isoMatch[2]}`;
+        }
+        const dmyMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-]\d{4}$/);
+        if (dmyMatch) {
+            return `${dmyMatch[1].padStart(2, '0')}-${dmyMatch[2].padStart(2, '0')}`;
+        }
+        return str;
+    }
+
     function formatearTurno(turnoStr) {
         if (!turnoStr) return "";
-        const cleanStr = String(turnoStr).trim();
+        const cleanStr = normalizeTurnoValue(turnoStr);
         if (!cleanStr.includes("-")) return cleanStr;
         const parts = cleanStr.split("-");
         return `${parts[0]}HS A ${parts[1]}HS`;
@@ -271,7 +293,7 @@
 
     function formatearTurnoCorto(turnoStr) {
         if (!turnoStr) return "";
-        const cleanStr = String(turnoStr).trim().replace(/HS/gi, '').replace(/\s+A\s+/gi, '-').trim();
+        const cleanStr = normalizeTurnoValue(turnoStr).replace(/HS/gi, '').replace(/\s+A\s+/gi, '-').trim();
         if (!cleanStr.includes("-")) return cleanStr;
         const parts = cleanStr.split("-").map(p => p.trim());
         return `${parts[0]}-${parts[1]}hs`;
@@ -463,6 +485,7 @@
         isValidGmailAddress,
         safeParse,
         validateServicioRecord,
+        normalizeTurnoValue,
         formatearTurno,
         formatearTurnoCorto,
         abreviarNombrePolicia,

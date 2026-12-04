@@ -59,6 +59,26 @@ const REQUIRED_TABS_HEADERS = {
  * Crea las 4 solapas obligatorias e inicializa su fila de cabeceras (estructura completa)
  * aunque la base de datos o la hoja estén completamente vacías.
  */
+function formatTurnoForWrite(rawVal) {
+  const clean = String(rawVal || '').trim().replace(/^'+/, '').trim();
+  if (/^\d{1,2}-\d{1,2}$/.test(clean)) {
+    return "'" + clean;
+  }
+  return clean;
+}
+
+function formatTurnoFromCell(cellVal) {
+  if (cellVal instanceof Date) {
+    return Utilities.formatDate(cellVal, Session.getScriptTimeZone() || 'GMT-3', 'dd-MM');
+  }
+  const str = String(cellVal || '').trim().replace(/^'+/, '').trim();
+  const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/);
+  if (isoMatch) {
+    return isoMatch[3] + '-' + isoMatch[2];
+  }
+  return str;
+}
+
 function ensureTabs(ss) {
   Object.keys(REQUIRED_TABS_HEADERS).forEach(function(tabName) {
     let sheet = ss.getSheetByName(tabName);
@@ -215,7 +235,7 @@ function handleRequest(payload, params) {
         fecha: r[0],
         empresa: r[1],
         policia: r[2],
-        turno: r[3],
+        turno: formatTurnoFromCell(r[3]),
         categoria: r[4],
         hora: r[5],
         costo: r[6]
@@ -236,7 +256,7 @@ function handleRequest(payload, params) {
       params.fecha || payload.fecha || '',
       params.empresa || payload.empresa || '',
       params.policia || payload.policia || '',
-      params.turno || payload.turno || '',
+      formatTurnoForWrite(params.turno || payload.turno || ''),
       params.categoria || payload.categoria || 'A',
       params.hora || payload.hora || 8,
       params.costo || payload.costo || 0
@@ -329,6 +349,7 @@ function handleRequest(payload, params) {
     const sheet = ss.getSheetByName('PRECARTON');
     sheet.clearContents();
     sheet.appendRow(REQUIRED_TABS_HEADERS['PRECARTON']);
+    sheet.getRange('E:E').setNumberFormat('@');
     payload.precarton.forEach(function(item) {
       if (!item || !item.fecha || !item.policia) return;
       sheet.appendRow([
@@ -336,7 +357,7 @@ function handleRequest(payload, params) {
         item.fecha || '',
         item.empresa || '',
         item.policia || '',
-        item.turno || ''
+        formatTurnoForWrite(item.turno || '')
       ]);
     });
     return ContentService.createTextOutput(JSON.stringify({ ok: true, count: payload.precarton.length })).setMimeType(ContentService.MimeType.JSON);
@@ -358,7 +379,7 @@ function handleRequest(payload, params) {
         fecha: String(fechaVal || '').split('T')[0].trim(),
         empresa: r[2] || '',
         policia: r[3] || '',
-        turno: r[4] || ''
+        turno: formatTurnoFromCell(r[4])
       });
     }
     return ContentService
