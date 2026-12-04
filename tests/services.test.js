@@ -609,10 +609,55 @@ async function runTestSuite() {
         "shouldEventBeVisibleInCalendar mantiene visibles los turnos del titular y los grises de Precartón bajo los filtros activos"
     );
     assertEqual(
-        swJsCode.includes("CACHE_NAME = 'alfas-caminera-v50'") &&
+        swJsCode.includes("CACHE_NAME = 'alfas-caminera-v51'") &&
         swJsCode.includes('{ ignoreSearch: true }'),
         true,
-        "sw.js usa CACHE_NAME v50 y caches.match con ignoreSearch: true para index.html?tab=historial"
+        "sw.js usa CACHE_NAME v51 y caches.match con ignoreSearch: true para index.html?tab=historial"
+    );
+
+    // 20. Modelo oficial de PDF de Precartón (banner negro, bloque crema subrayado, cabecera azul, columna Día/Fecha gris)
+    assertEqual(
+        Precarton.formatTurnoPdfHeader("07-15") === "07HS A 15HS" &&
+        Precarton.formatTurnoPdfHeader("15-23") === "15HS A 23HS" &&
+        Precarton.formatTurnoPdfHeader("23-07") === "23HS A 07HS" &&
+        Precarton.formatTurnoPdfHeader("07:00hs a 15:00hs") === "07HS A 15HS" &&
+        Precarton.formatTurnoPdfHeader("07:30-15:30") === "07:30HS A 15:30HS",
+        true,
+        "formatTurnoPdfHeader formatea los encabezados horarios del PDF en mayúsculas cortas (07HS A 15HS)"
+    );
+    const pdfMetaTest = Precarton.buildPrecartonPdfMetaSegments({
+        nroServicio: "1137",
+        domicilio: "AV. MONSEÑOR PABLO CABRERA KM 8.5",
+        barrio: "LOS BOULEVARES",
+        telefono: "0351-4757583",
+        referente: "RODRIGUEZ GONZALO",
+        telReferente: "0351-4757583",
+        policiaEnc: "SUBOF. MY. ORELLANO ROBERTO",
+        telPoliciaEnc: "3513557333",
+        catSemana: "A",
+        catFinde: "AP"
+    }, "Diciembre", 2026);
+    assertEqual(
+        pdfMetaTest.line1.some(s => s.text === "Período:" && s.bold && s.underline) &&
+        pdfMetaTest.line1.some(s => s.text === "Cat. Lun-Vie: A" && s.bold) &&
+        pdfMetaTest.line2.some(s => s.text === "N° Serv:" && s.bold && s.underline) &&
+        pdfMetaTest.line2.some(s => s.text === "Domicilio:" && s.bold && s.underline) &&
+        pdfMetaTest.line3.some(s => s.text === "Referente:" && s.bold && s.underline) &&
+        pdfMetaTest.line3.some(s => s.text === "Policía Encargado:" && s.bold && s.underline),
+        true,
+        "buildPrecartonPdfMetaSegments genera las 3 líneas de metadatos con etiquetas en negrita y subrayadas"
+    );
+    assertEqual(
+        precartonJsCode.includes('function renderPrecartonPdfDocument(') &&
+        precartonJsCode.includes('function drawStyledMetaLine(') &&
+        precartonJsCode.includes('setFillColor(236, 226, 198)') &&
+        precartonJsCode.includes('fillColor: [30, 96, 218]') &&
+        precartonJsCode.includes('fillColor: [110, 114, 120]') &&
+        precartonJsCode.includes('#ece2c6') &&
+        precartonJsCode.includes('#1e60da') &&
+        precartonJsCode.includes('#6e7278'),
+        true,
+        "exportarPrecartonPDF y abrirVisorPDFAutomatico replican el modelo oficial (negro/crema/azul/gris)"
     );
 
     console.log(`\n=== RESUMEN FINAL QA V16: ${passed} PASARON | ${failed} FALLARON ===`);

@@ -850,6 +850,281 @@
     }
 
     /**
+     * Formatea el encabezado de turno para el PDF oficial de Precartón en mayúsculas cortas
+     * (ej. "07-15" -> "07HS A 15HS", "07:00hs a 15:00hs" -> "07HS A 15HS").
+     * @param {string} turnoRaw
+     * @returns {string}
+     */
+    function formatTurnoPdfHeader(turnoRaw) {
+        const norm = (Utils.normalizeTurnoValue ? Utils.normalizeTurnoValue(turnoRaw) : String(turnoRaw || "")).trim();
+        const m = norm.match(/(\d{1,2})(?::(\d{2}))?\s*(?:hs|h)?\s*(?:-|a|hasta)\s*(\d{1,2})(?::(\d{2}))?/i);
+        if (m) {
+            const h1 = m[1].padStart(2, '0');
+            const min1 = (m[2] && m[2] !== '00') ? `:${m[2]}` : '';
+            const h2 = m[3].padStart(2, '0');
+            const min2 = (m[4] && m[4] !== '00') ? `:${m[4]}` : '';
+            return `${h1}${min1}HS A ${h2}${min2}HS`;
+        }
+        return String(formatearTurno(norm) || norm || "").toUpperCase();
+    }
+
+    /**
+     * Construye las 3 líneas estructuradas del bloque crema de metadatos del Precartón PDF,
+     * marcando etiquetas en negrita y subrayado exactamente como el modelo institucional.
+     * @param {Object} emp
+     * @param {string} mesNombre
+     * @param {string|number} anio
+     * @returns {{line1: Array, line2: Array, line3: Array}}
+     */
+    function buildPrecartonPdfMetaSegments(emp, mesNombre, anio) {
+        const safeEmp = emp || {};
+        const line1 = [
+            { text: "Período:", bold: true, underline: true },
+            { text: ` ${mesNombre || ""} ${anio || ""}   |   `, bold: false, underline: false },
+            { text: `Cat. Lun-Vie: ${safeEmp.catSemana || 'A'}`, bold: true, underline: false },
+            { text: "   |   ", bold: false, underline: false },
+            { text: `Cat. Sáb-Dom: ${safeEmp.catFinde || 'AP'}`, bold: true, underline: false }
+        ];
+
+        const line2Fields = [];
+        if (safeEmp.nroServicio) line2Fields.push({ label: "N° Serv:", val: String(safeEmp.nroServicio).trim() });
+        if (safeEmp.domicilio) line2Fields.push({ label: "Domicilio:", val: String(safeEmp.domicilio).trim() });
+        if (safeEmp.barrio) line2Fields.push({ label: "Barrio:", val: String(safeEmp.barrio).trim() });
+        if (safeEmp.telefono) line2Fields.push({ label: "Tel:", val: String(safeEmp.telefono).trim() });
+
+        const line2 = [];
+        line2Fields.forEach((f, idx) => {
+            if (idx > 0) line2.push({ text: "   |   ", bold: false, underline: false });
+            line2.push({ text: f.label, bold: true, underline: true });
+            line2.push({ text: ` ${f.val}`, bold: false, underline: false });
+        });
+
+        const line3Fields = [];
+        if (safeEmp.referente) {
+            const refVal = safeEmp.telReferente
+                ? `${String(safeEmp.referente).trim()} (${String(safeEmp.telReferente).trim()})`
+                : String(safeEmp.referente).trim();
+            line3Fields.push({ label: "Referente:", val: refVal });
+        }
+        if (safeEmp.policiaEnc) {
+            const polVal = safeEmp.telPoliciaEnc
+                ? `${String(safeEmp.policiaEnc).trim()}  (${String(safeEmp.telPoliciaEnc).trim()})`
+                : String(safeEmp.policiaEnc).trim();
+            line3Fields.push({ label: "Policía Encargado:", val: polVal });
+        }
+
+        const line3 = [];
+        line3Fields.forEach((f, idx) => {
+            if (idx > 0) line3.push({ text: "   |   ", bold: false, underline: false });
+            line3.push({ text: f.label, bold: true, underline: true });
+            line3.push({ text: ` ${f.val}`, bold: false, underline: false });
+        });
+
+        return { line1, line2, line3 };
+    }
+
+    function drawStyledMetaLine(doc, segments, y, opts = {}) {
+        if (!Array.isArray(segments) || segments.length === 0) return;
+        const boxX = opts.boxX !== undefined ? opts.boxX : 6;
+        const boxW = opts.boxW !== undefined ? opts.boxW : 198;
+        const padX = opts.padX !== undefined ? opts.padX : 2.5;
+        const align = opts.align || 'left';
+        let fontSize = opts.fontSize || 7.8;
+        const maxW = Math.max(boxW - padX * 2, 20);
+
+        const measureTotalWidth = (sz) => {
+            doc.setFontSize(sz);
+            let sum = 0;
+            segments.forEach(seg => {
+                doc.setFont("helvetica", seg.bold ? "bold" : "normal");
+                sum += doc.getTextWidth(String(seg.text || ""));
+            });
+            return sum;
+        };
+
+        let totalW = measureTotalWidth(fontSize);
+        if (totalW > maxW && totalW > 0) {
+            fontSize = Math.max(5.8, fontSize * (maxW / totalW));
+            totalW = measureTotalWidth(fontSize);
+        }
+
+        let cursorX = align === 'center'
+            ? boxX + Math.max(0, (boxW - totalW) / 2)
+            : boxX + padX;
+
+        doc.setTextColor(15, 23, 42);
+        doc.setFontSize(fontSize);
+        segments.forEach(seg => {
+            const txt = String(seg.text || "");
+            if (!txt) return;
+            doc.setFont("helvetica", seg.bold ? "bold" : "normal");
+            const w = doc.getTextWidth(txt);
+            doc.text(txt, cursorX, y);
+            if (seg.underline && txt.trim()) {
+                doc.setDrawColor(0, 0, 0);
+                doc.setLineWidth(0.22);
+                doc.line(cursorX, y + 0.75, cursorX + w, y + 0.75);
+            }
+            cursorX += w;
+        });
+    }
+
+    /**
+     * Renderiza el PDF oficial del Precartón en una sola hoja A4 Vertical con el formato institucional
+     * (marco negro exterior, banner superior negro, bloque crema con etiquetas subrayadas,
+     * encabezado azul, columna Día/Fecha gris oscuro y grilla blanca de efectivos).
+     * @param {Object} doc - Instancia jsPDF
+     * @param {Object} params
+     * @returns {{headRow: string[], metaSegments: Object, finalY: number}}
+     */
+    function renderPrecartonPdfDocument(doc, { empresa, emp, mesNombre, anio, turnos, bodyRows }) {
+        const safeEmpName = String(empresa || "").trim().toUpperCase();
+        const safeTurnos = Array.isArray(turnos) ? turnos : [];
+        const safeRows = Array.isArray(bodyRows) ? bodyRows : [];
+
+        const marginX = 6;
+        const topY = 14;
+        const frameW = 198;
+        const bannerH = 10;
+        const colDiaW = 13;
+        const colFechaW = 21;
+
+        // 1. Banner superior negro [0, 0, 0] con título blanco centrado
+        doc.setFillColor(0, 0, 0);
+        doc.rect(marginX, topY, frameW, bannerH, 'F');
+
+        const titleText = `PRECARTÓN MENSUAL DE SERVICIOS ADICIONALES — ${safeEmpName}`;
+        let titleFontSize = 12.5;
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(titleFontSize);
+        const maxTitleW = frameW - 6;
+        const rawTitleW = doc.getTextWidth(titleText);
+        if (rawTitleW > maxTitleW && rawTitleW > 0) {
+            titleFontSize = Math.max(8.0, titleFontSize * (maxTitleW / rawTitleW));
+            doc.setFontSize(titleFontSize);
+        }
+        doc.setTextColor(255, 255, 255);
+        doc.text(titleText, marginX + frameW / 2, topY + 6.7, { align: 'center' });
+
+        // 2. Bloque de metadatos crema/beige [236, 226, 198]
+        const metaSegments = buildPrecartonPdfMetaSegments(emp, mesNombre, anio);
+        const hasLine2 = metaSegments.line2.length > 0;
+        const hasLine3 = metaSegments.line3.length > 0;
+        const metaTopY = topY + bannerH;
+        const metaH = 9.5 + (hasLine2 ? 7.5 : 0) + (hasLine3 ? 7.5 : 0);
+        const metaBottomY = metaTopY + metaH;
+
+        doc.setFillColor(236, 226, 198);
+        doc.rect(marginX, metaTopY, frameW, metaH, 'F');
+
+        drawStyledMetaLine(doc, metaSegments.line1, metaTopY + 5.2, {
+            align: 'center',
+            boxX: marginX,
+            boxW: frameW,
+            fontSize: 8.2
+        });
+        let nextMetaY = metaTopY + 12.7;
+        if (hasLine2) {
+            drawStyledMetaLine(doc, metaSegments.line2, nextMetaY, {
+                align: 'left',
+                boxX: marginX,
+                boxW: frameW,
+                padX: 2.5,
+                fontSize: 7.7
+            });
+            nextMetaY += 7.5;
+        }
+        if (hasLine3) {
+            drawStyledMetaLine(doc, metaSegments.line3, nextMetaY, {
+                align: 'left',
+                boxX: marginX,
+                boxW: frameW,
+                padX: 2.5,
+                fontSize: 7.7
+            });
+        }
+
+        // Separador horizontal negro grueso antes de la tabla
+        doc.setDrawColor(0, 0, 0);
+        doc.setLineWidth(0.65);
+        doc.line(marginX, metaBottomY, marginX + frameW, metaBottomY);
+
+        // 3. Tabla principal con cabecera azul y columnas Día/Fecha gris oscuro
+        const headRow = ['Día', 'Fecha', ...safeTurnos.map(t => formatTurnoPdfHeader(t))];
+        const shiftCount = Math.max(safeTurnos.length, 1);
+        const shiftColW = (frameW - colDiaW - colFechaW) / shiftCount;
+
+        const columnStyles = {
+            0: { cellWidth: colDiaW, fillColor: [110, 114, 120], textColor: [255, 255, 255], lineColor: [203, 213, 225] },
+            1: { cellWidth: colFechaW, fillColor: [110, 114, 120], textColor: [255, 255, 255], lineColor: [203, 213, 225] }
+        };
+        for (let i = 0; i < safeTurnos.length; i++) {
+            columnStyles[i + 2] = { cellWidth: shiftColW, fillColor: [255, 255, 255], textColor: [31, 41, 55] };
+        }
+
+        const targetRows = Math.max(safeRows.length, 1);
+        const availForBody = Math.max(120, 297 - metaBottomY - 12 - 6.5);
+        const minCellHeight = Math.min(6.4, Math.max(4.8, availForBody / targetRows));
+        const bodyFontSize = safeTurnos.length >= 4 ? 7.0 : 8.0;
+
+        let headBottomY = metaBottomY + 6.5;
+        doc.autoTable({
+            startY: metaBottomY,
+            margin: { left: marginX, right: marginX, top: topY, bottom: 10 },
+            tableWidth: frameW,
+            head: [headRow],
+            body: safeRows,
+            theme: 'grid',
+            styles: {
+                fontSize: bodyFontSize,
+                cellPadding: { top: 1.2, bottom: 1.2, left: 1.1, right: 1.1 },
+                minCellHeight,
+                valign: 'middle',
+                halign: 'center',
+                overflow: 'linebreak',
+                lineColor: [156, 163, 175],
+                lineWidth: 0.22
+            },
+            headStyles: {
+                fillColor: [30, 96, 218],
+                textColor: [255, 255, 255],
+                fontStyle: 'bold',
+                fontSize: bodyFontSize,
+                minCellHeight: 6.5,
+                lineColor: [0, 0, 0],
+                lineWidth: 0.25
+            },
+            columnStyles,
+            didParseCell: (data) => {
+                if (data.section === 'head') {
+                    data.cell.styles.fillColor = [30, 96, 218];
+                    data.cell.styles.textColor = [255, 255, 255];
+                    data.cell.styles.lineColor = [0, 0, 0];
+                    data.cell.styles.lineWidth = 0.25;
+                }
+            },
+            didDrawCell: (data) => {
+                if (data.section === 'head') {
+                    headBottomY = Math.max(headBottomY, data.cell.y + data.cell.height);
+                }
+            }
+        });
+
+        const finalY = (doc.lastAutoTable && doc.lastAutoTable.finalY) ? doc.lastAutoTable.finalY : (metaBottomY + 20);
+
+        // 4. Divisores negros internos y marco exterior negro grueso
+        doc.setDrawColor(0, 0, 0);
+        doc.setLineWidth(0.6);
+        doc.line(marginX, headBottomY, marginX + frameW, headBottomY);
+        doc.line(marginX + colDiaW + colFechaW, headBottomY, marginX + colDiaW + colFechaW, finalY);
+
+        doc.setLineWidth(0.7);
+        doc.rect(marginX, topY, frameW, finalY - topY, 'S');
+
+        return { headRow, metaSegments, finalY };
+    }
+
+    /**
      * Genera el PDF del Precartón SIEMPRE EN VERTICAL A4 ('portrait', 'a4')
      * exportando únicamente los días seleccionados en el filtro múltiple de días (o todos si no se filtró).
      */
@@ -878,38 +1153,6 @@
             // Requerimiento estricto: PDF SIEMPRE en Vertical A4 ('portrait', format: 'a4')
             const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
-            doc.setFontSize(13);
-            doc.setFont("helvetica", "bold");
-            doc.text(`PRECARTÓN MENSUAL DE SERVICIOS ADICIONALES — ${empresa}`, 12, 14);
-
-            doc.setFontSize(9);
-            doc.setFont("helvetica", "normal");
-            doc.text(`Período: ${MESES[mes]} ${anio}   |   Cat. Lun-Vie: ${emp.catSemana || 'A'}   |   Cat. Sáb-Dom: ${emp.catFinde || 'AP'}`, 12, 19.5);
-
-            const metaLine1 = [
-                emp.nroServicio ? `N° Serv: ${emp.nroServicio}` : "",
-                emp.domicilio ? `Domicilio: ${emp.domicilio}` : "",
-                emp.barrio ? `Barrio: ${emp.barrio}` : "",
-                emp.telefono ? `Tel: ${emp.telefono}` : ""
-            ].filter(Boolean).join(" | ");
-
-            const metaLine2 = [
-                emp.referente ? `Referente: ${emp.referente} (${emp.telReferente || '-'})` : "",
-                emp.policiaEnc ? `Policía Encargado: ${emp.policiaEnc} (${emp.telPoliciaEnc || '-'})` : ""
-            ].filter(Boolean).join(" | ");
-
-            let startTableY = 24;
-            doc.setFontSize(7.8);
-            if (metaLine1) {
-                doc.text(metaLine1, 12, startTableY);
-                startTableY += 4.2;
-            }
-            if (metaLine2) {
-                doc.text(metaLine2, 12, startTableY);
-                startTableY += 5;
-            }
-
-            const headRow = ['Día', 'Fecha', ...turnos.map(t => formatearTurno(t))];
             const bodyRows = [];
             const diasEnMes = new Date(anio, mes + 1, 0).getDate();
             const mesStr = (mes + 1).toString().padStart(2, '0');
@@ -931,15 +1174,13 @@
                 bodyRows.push(rowCells);
             }
 
-            doc.autoTable({
-                startY: startTableY,
-                margin: { left: 10, right: 10 },
-                head: [headRow],
-                body: bodyRows,
-                theme: 'grid',
-                styles: { fontSize: turnos.length >= 4 ? 6.5 : 7.5, cellPadding: 1.5, valign: 'middle', halign: 'center', overflow: 'linebreak' },
-                headStyles: { fillColor: [37, 99, 235], textColor: 255, fontStyle: 'bold' },
-                alternateRowStyles: { fillColor: [248, 250, 252] }
+            const { headRow, metaSegments } = renderPrecartonPdfDocument(doc, {
+                empresa,
+                emp,
+                mesNombre: MESES[mes],
+                anio,
+                turnos,
+                bodyRows
             });
 
             const safeEmpFile = empresa.replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -966,8 +1207,7 @@
                 empresa,
                 periodo: `${MESES[mes]} ${anio} (${bodyRows.length} días incluidos — Formato Vertical A4)`,
                 ubicacionGuardado,
-                metaLine1,
-                metaLine2,
+                metaSegments,
                 headRow,
                 bodyRows,
                 blobUrl: _ultimoPdfBlobUrl
@@ -980,7 +1220,16 @@
         }
     }
 
-    function abrirVisorPDFAutomatico({ fileName, empresa, periodo, ubicacionGuardado, metaLine1, metaLine2, headRow, bodyRows, blobUrl }) {
+    function renderMetaSegmentsHtml(segments) {
+        return (Array.isArray(segments) ? segments : []).map(seg => {
+            const safeTxt = escapeHTML(String(seg.text || ""));
+            if (seg.bold && seg.underline) return `<b><u>${safeTxt}</u></b>`;
+            if (seg.bold) return `<b>${safeTxt}</b>`;
+            return safeTxt;
+        }).join("");
+    }
+
+    function abrirVisorPDFAutomatico({ fileName, empresa, periodo, ubicacionGuardado, metaSegments, headRow, bodyRows, blobUrl }) {
         const modal = document.getElementById("modalVisorPDFPrecarton");
         const titulo = document.getElementById("tituloVisorPDF");
         const subtitulo = document.getElementById("subtituloVisorPDF");
@@ -991,26 +1240,35 @@
         if (subtitulo) subtitulo.textContent = `✅ Guardado en: ${ubicacionGuardado || 'Descargas'} (Vertical A4)`;
 
         const platform = Utils.detectPlatformContext ? Utils.detectPlatformContext() : { isMobileViewport: true };
+        const segs = metaSegments || { line1: [], line2: [], line3: [] };
 
         let tableHtml = `
-            <div style="background:#fff; max-width:210mm; margin:0 auto; padding:12px; border-radius:6px; box-shadow:0 2px 8px rgba(0,0,0,0.1); font-family:Inter,sans-serif;">
-                <div style="border-bottom:2px solid #2563eb; padding-bottom:8px; margin-bottom:10px;">
-                    <h4 style="margin:0; color:#1e293b; font-size:0.95rem;">PRECARTÓN MENSUAL DE SERVICIOS ADICIONALES — ${escapeHTML(empresa)}</h4>
-                    <div style="font-size:0.76rem; color:#475569; margin-top:3px;"><b>Período:</b> ${escapeHTML(periodo)}</div>
-                    ${metaLine1 ? `<div style="font-size:0.7rem; color:#64748b; margin-top:2px;">${escapeHTML(metaLine1)}</div>` : ''}
-                    ${metaLine2 ? `<div style="font-size:0.7rem; color:#64748b; margin-top:2px;">${escapeHTML(metaLine2)}</div>` : ''}
+            <div style="background:#fff; max-width:210mm; margin:0 auto; border:2px solid #000000; box-shadow:0 2px 10px rgba(0,0,0,0.18); font-family:Helvetica,Arial,sans-serif; overflow:hidden;">
+                <div style="background:#000000; color:#ffffff; padding:8px 10px; text-align:center;">
+                    <h4 style="margin:0; font-size:0.88rem; letter-spacing:0.3px; font-weight:700; text-transform:uppercase;">PRECARTÓN MENSUAL DE SERVICIOS ADICIONALES — ${escapeHTML(empresa)}</h4>
+                </div>
+                <div style="background:#ece2c6; color:#0f172a; padding:7px 8px; border-bottom:2px solid #000000; font-size:0.68rem; line-height:1.55;">
+                    <div style="text-align:center;">${renderMetaSegmentsHtml(segs.line1)}</div>
+                    ${segs.line2 && segs.line2.length ? `<div style="margin-top:2px;">${renderMetaSegmentsHtml(segs.line2)}</div>` : ''}
+                    ${segs.line3 && segs.line3.length ? `<div style="margin-top:2px;">${renderMetaSegmentsHtml(segs.line3)}</div>` : ''}
                 </div>
                 <div style="overflow-x:auto;">
-                    <table style="width:100%; border-collapse:collapse; font-size:0.7rem; text-align:center;">
+                    <table style="width:100%; border-collapse:collapse; font-size:0.68rem; text-align:center;">
                         <thead>
                             <tr>
-                                ${headRow.map(h => `<th style="background:#2563eb; color:#fff; padding:6px 4px; border:1px solid #cbd5e1;">${escapeHTML(h)}</th>`).join('')}
+                                ${headRow.map(h => `<th style="background:#1e60da; color:#ffffff; padding:5px 4px; border:1px solid #000000; border-bottom:2px solid #000000; font-weight:700;">${escapeHTML(h)}</th>`).join('')}
                             </tr>
                         </thead>
                         <tbody>
-                            ${bodyRows.map((r, rIdx) => `
-                                <tr style="background:${rIdx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
-                                    ${r.map((cell, cIdx) => `<td style="padding:5px 4px; border:1px solid #cbd5e1; font-weight:${cIdx < 2 || cell !== '—' ? '600' : '400'}; color:#0f172a;">${escapeHTML(cell)}</td>`).join('')}
+                            ${bodyRows.map((r) => `
+                                <tr>
+                                    ${r.map((cell, cIdx) => {
+                                        if (cIdx === 0 || cIdx === 1) {
+                                            const rightBorder = cIdx === 1 ? 'border-right:2px solid #000000;' : 'border-right:1px solid #cbd5e1;';
+                                            return `<td style="background:#6e7278; color:#ffffff; padding:4px 3px; border-bottom:1px solid #cbd5e1; ${rightBorder} font-weight:500; white-space:nowrap;">${escapeHTML(cell)}</td>`;
+                                        }
+                                        return `<td style="background:#ffffff; color:#1f2937; padding:4px 4px; border:1px solid #9ca3af; font-weight:${cell !== '—' ? '500' : '400'};">${escapeHTML(cell)}</td>`;
+                                    }).join('')}
                                 </tr>
                             `).join('')}
                         </tbody>
@@ -1114,6 +1372,9 @@
         guardarPlanilla,
         guardarYCargarNuevoPrecarton,
         exportarPrecartonPDF,
+        formatTurnoPdfHeader,
+        buildPrecartonPdfMetaSegments,
+        renderPrecartonPdfDocument,
         cerrarVisorPDFPrecarton,
         isDiaIncluidoEnExportacion,
         toggleDiaSeleccionadoPrecarton,
