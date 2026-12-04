@@ -293,9 +293,11 @@ async function runTestSuite() {
         "En Agenda se eliminaron las referencias inferiores, el calendario se estira hasta abajo sin scroll y 📸/+ se reubicaron en la cabecera"
     );
     assertEqual(
-        stylesCss.includes('min-height: 32px !important;') && stylesCss.includes('font-size: 0.78rem !important;'),
+        stylesCss.includes('min-height: 24px !important;') &&
+        stylesCss.includes('font-size: 0.68rem !important;') &&
+        stylesCss.includes('min-height: 30px !important;'),
         true,
-        "Los botones de navegación del calendario (< > Hoy Mes Sem) tienen mayor tamaño táctil en pantalla móvil"
+        "Los botones de navegación del calendario (< > Hoy Mes Sem) y de acción tienen tamaño compacto en Agenda"
     );
 
     // 10. Proceso visual paso a paso al vincular Gmail y versión automática por Git en Acerca de Alfas
@@ -601,18 +603,21 @@ async function runTestSuite() {
         "filtrarCalendario usa batchRendering con diff check; Historial, KPIs y Gráficos leen getLocalOwnEventos() sin esperar a FullCalendar"
     );
     assertEqual(
-        Scripts.shouldEventBeVisibleInCalendar({ policia: "Olivera Fernando", empresa: "SIGLO21 (P3)" }, "Olivera Fernando", "", true) === true &&
-        Scripts.shouldEventBeVisibleInCalendar({ policia: "Bracamonte Jonathan", empresa: "SIGLO21 (P3)", isPrecartonOtro: true }, "Olivera Fernando", "", true) === true &&
-        Scripts.shouldEventBeVisibleInCalendar({ policia: "Bracamonte Jonathan", empresa: "PALADINI", isPrecartonOtro: true }, "Olivera Fernando", "SIGLO21 (P3)", true) === false &&
-        Scripts.shouldEventBeVisibleInCalendar({ policia: "Bracamonte Jonathan", empresa: "SIGLO21 (P3)", isPrecartonOtro: false }, "Olivera Fernando", "", true) === false,
+        Scripts.shouldEventBeVisibleInCalendar({ policia: "Olivera Fernando", empresa: "SIGLO21 (P3)" }, "", "") === true &&
+        Scripts.shouldEventBeVisibleInCalendar({ policia: "Bracamonte Jonathan", empresa: "SIGLO21 (P3)", isPrecartonOtro: true }, "", "") === true &&
+        Scripts.shouldEventBeVisibleInCalendar({ policia: "Olivera Fernando", empresa: "SIGLO21 (P3)" }, "Olivera Fernando", "") === true &&
+        Scripts.shouldEventBeVisibleInCalendar({ policia: "Bracamonte Jonathan", empresa: "SIGLO21 (P3)", isPrecartonOtro: true }, "Olivera Fernando", "") === false &&
+        Scripts.shouldEventBeVisibleInCalendar({ policia: "Olivera Fernando", empresa: "PALADINI" }, "Olivera Fernando", "SIGLO21 (P3)") === false &&
+        !scriptsJs.includes('cPol.value = titular;') &&
+        scriptsJs.includes('polFiltro && policia.toLowerCase() !== polFiltro.toLowerCase()'),
         true,
-        "shouldEventBeVisibleInCalendar mantiene visibles los turnos del titular y los grises de Precartón bajo los filtros activos"
+        "Agenda inicia con 'Policías: Todos' y al seleccionar al policía titular filtra estrictamente sus turnos en calendario y modal del día"
     );
     assertEqual(
-        swJsCode.includes("CACHE_NAME = 'alfas-caminera-v51'") &&
+        swJsCode.includes("CACHE_NAME = 'alfas-caminera-v52'") &&
         swJsCode.includes('{ ignoreSearch: true }'),
         true,
-        "sw.js usa CACHE_NAME v51 y caches.match con ignoreSearch: true para index.html?tab=historial"
+        "sw.js usa CACHE_NAME v52 y caches.match con ignoreSearch: true para index.html?tab=historial"
     );
 
     // 20. Modelo oficial de PDF de Precartón (banner negro, bloque crema subrayado, cabecera azul, columna Día/Fecha gris)

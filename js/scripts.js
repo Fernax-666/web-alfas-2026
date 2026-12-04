@@ -581,18 +581,11 @@ function inicializarSelects() {
 
     cambiarTurnos();
 
-    // Si hay un policía titular predefinido al vincular el correo Gmail, preseleccionarlo en el formulario y en el filtro del calendario
+    // Preseleccionar únicamente el formulario de Nuevo Servicio con el policía titular;
+    // el filtro del calendario inicia por defecto en "Policías: Todos" ("")
     const titular = obtenerPoliciaTitularPredefinido();
-    if (titular) {
-        if (sPol && Array.from(sPol.options).some(o => o.value === titular)) {
-            sPol.value = titular;
-        }
-        if (cPol && Array.from(cPol.options).some(o => o.value === titular)) {
-            cPol.value = titular;
-            if (calendar) {
-                filtrarCalendario();
-            }
-        }
+    if (titular && sPol && Array.from(sPol.options).some(o => o.value === titular)) {
+        sPol.value = titular;
     }
 
     const statPol = document.getElementById("stat-policias");
@@ -785,26 +778,26 @@ function getCalendarFilterContext() {
     const filtroEmpEl = typeof document !== 'undefined' ? document.getElementById("filtroCalEmpresa") : null;
     const polVal = (filtroPolEl ? filtroPolEl.value : "").trim();
     const empVal = (filtroEmpEl ? filtroEmpEl.value : "").trim();
-    const titular = obtenerPoliciaTitularPredefinido().trim();
-    const filtrandoPorTitular = Boolean(polVal && titular && polVal.toLowerCase() === titular.toLowerCase());
-    return { polVal, empVal, filtrandoPorTitular };
+    return { polVal, empVal };
 }
 
 /**
  * Evalúa si un evento del calendario debe mostrarse según los filtros activos de policía y empresa.
+ * Cuando se elige "Policías: Todos" (vacío) muestra todos; al elegir un efectivo específico (incluido el titular),
+ * muestra estrictamente los turnos asignados a ese efectivo.
  * @param {Object} props
  * @param {string} polVal
  * @param {string} empVal
- * @param {boolean} filtrandoPorTitular
  * @returns {boolean}
  */
-function shouldEventBeVisibleInCalendar(props, polVal, empVal, filtrandoPorTitular) {
+function shouldEventBeVisibleInCalendar(props, polVal, empVal) {
     const p = props || {};
     const policia = String(p.policia || "").trim();
     const empresa = String(p.empresa || "").trim();
-    const isPrecartonOtro = Boolean(p.isPrecartonOtro);
-    const matchPol = !polVal || policia === polVal || (isPrecartonOtro && Boolean(filtrandoPorTitular));
-    const matchEmp = !empVal || empresa === empVal;
+    const cleanPolFilter = String(polVal || "").trim().toLowerCase();
+    const cleanEmpFilter = String(empVal || "").trim().toLowerCase();
+    const matchPol = !cleanPolFilter || policia.toLowerCase() === cleanPolFilter;
+    const matchEmp = !cleanEmpFilter || empresa.toLowerCase() === cleanEmpFilter;
     return matchPol && matchEmp;
 }
 
@@ -861,12 +854,12 @@ function initCalendar() {
     const precartonOtros = buildPrecartonCalendarEvents(
         Storage.loadPrecartonRegistros ? Storage.loadPrecartonRegistros() : safeParse("precarton_registros", [])
     );
-    const { polVal, empVal, filtrandoPorTitular } = getCalendarFilterContext();
+    const { polVal, empVal } = getCalendarFilterContext();
     const eventosIniciales = [...eventosGuardados, ...precartonOtros]
         .sort(compareCalendarEventsByShiftHour)
         .map(ev => ({
             ...ev,
-            display: shouldEventBeVisibleInCalendar(ev.extendedProps, polVal, empVal, filtrandoPorTitular) ? 'auto' : 'none'
+            display: shouldEventBeVisibleInCalendar(ev.extendedProps, polVal, empVal) ? 'auto' : 'none'
         }));
 
     const platform = Utils.detectPlatformContext ? Utils.detectPlatformContext() : { isMobileViewport: false };
@@ -1092,7 +1085,8 @@ function abrirModalDetalleDiaCalendario(fechaIso) {
         tituloEl.textContent = formatFechaTituloModalDia(cleanFecha);
     }
 
-    const empFiltro = document.getElementById("filtroCalEmpresa") ? document.getElementById("filtroCalEmpresa").value : "";
+    const empFiltro = document.getElementById("filtroCalEmpresa") ? document.getElementById("filtroCalEmpresa").value.trim() : "";
+    const polFiltro = document.getElementById("filtroCalPolicia") ? document.getElementById("filtroCalPolicia").value.trim() : "";
     const titularNorm = obtenerPoliciaTitularPredefinido().toLowerCase();
 
     // Lectura directa ultrarrápida desde Base Local (sin overhead de proxies de FullCalendar)
@@ -1109,7 +1103,8 @@ function abrirModalDetalleDiaCalendario(fechaIso) {
         const policia = String(policiaRaw || "").trim();
         const turno = Utils.normalizeTurnoValue ? Utils.normalizeTurnoValue(turnoRaw || "") : String(turnoRaw || "").trim();
         if (!empresa || !policia) return;
-        if (empFiltro && empresa !== empFiltro) return;
+        if (empFiltro && empresa.toLowerCase() !== empFiltro.toLowerCase()) return;
+        if (polFiltro && policia.toLowerCase() !== polFiltro.toLowerCase()) return;
         if (deletedTombstones.has(buildDeletedServiceKey(cleanFecha, policia, empresa, turno))) return;
 
         const key = `${empresa.toUpperCase()}_${policia.toUpperCase()}_${turno}`;
@@ -1334,10 +1329,10 @@ function guardarEvento() {
     };
 
     if (calendar) {
-        const { polVal, empVal, filtrandoPorTitular } = getCalendarFilterContext();
+        const { polVal, empVal } = getCalendarFilterContext();
         calendar.addEvent({
             ...nuevoEv,
-            display: shouldEventBeVisibleInCalendar(nuevoEv.extendedProps, polVal, empVal, filtrandoPorTitular) ? 'auto' : 'none'
+            display: shouldEventBeVisibleInCalendar(nuevoEv.extendedProps, polVal, empVal) ? 'auto' : 'none'
         });
     }
     const storedEvs = safeParse("eventos", []);
@@ -2083,10 +2078,10 @@ function calcularResumen() {
 
 function filtrarCalendario() {
     if (!calendar) return;
-    const { polVal, empVal, filtrandoPorTitular } = getCalendarFilterContext();
+    const { polVal, empVal } = getCalendarFilterContext();
     const applyFilterBatch = () => {
         calendar.getEvents().forEach(ev => {
-            const nextDisplay = shouldEventBeVisibleInCalendar(ev.extendedProps, polVal, empVal, filtrandoPorTitular)
+            const nextDisplay = shouldEventBeVisibleInCalendar(ev.extendedProps, polVal, empVal)
                 ? 'auto'
                 : 'none';
             if ((ev.display || 'auto') !== nextDisplay) {
@@ -2100,6 +2095,7 @@ function filtrarCalendario() {
     } else {
         applyFilterBatch();
     }
+    scheduleAutoFitCalendarNoScroll(40);
 }
 
 function actualizarEstadoBaseDatosUI() {
@@ -2510,13 +2506,13 @@ function procesarYMostrarServiciosCloud(serviciosList) {
     );
 
     if (calendar) {
-        const { polVal, empVal, filtrandoPorTitular } = getCalendarFilterContext();
+        const { polVal, empVal } = getCalendarFilterContext();
         const updateCalBatch = () => {
             calendar.removeAllEvents();
             [...eventosUnicos, ...precartonOtrosEvs].forEach(ev => {
                 calendar.addEvent({
                     ...ev,
-                    display: shouldEventBeVisibleInCalendar(ev.extendedProps, polVal, empVal, filtrandoPorTitular) ? 'auto' : 'none'
+                    display: shouldEventBeVisibleInCalendar(ev.extendedProps, polVal, empVal) ? 'auto' : 'none'
                 });
             });
         };

@@ -322,9 +322,9 @@ textarea:focus {
 .fc .fc-button-primary {
     background-color: var(--primary) !important;
     border-color: var(--primary) !important;
-    padding: 4px 9px !important;
-    font-size: 0.8rem !important;
-    min-height: 34px !important;
+    padding: 3px 8px !important;
+    font-size: 0.74rem !important;
+    min-height: 28px !important;
 }
 
 .fc-theme-standard td,
@@ -1906,17 +1906,17 @@ html[data-theme="dark"] .upcoming-service-banner {
     }
 
     .cal-action-circle-btn {
-        width: 36px;
-        height: 36px;
-        min-height: 36px !important;
+        width: 30px;
+        height: 30px;
+        min-height: 30px !important;
     }
 
     .cal-action-whatsapp {
-        font-size: 1.05rem;
+        font-size: 0.9rem;
     }
 
     .cal-action-add {
-        font-size: 1.4rem;
+        font-size: 1.18rem;
     }
 
     .cal-filters-bar {
@@ -1935,7 +1935,7 @@ html[data-theme="dark"] .upcoming-service-banner {
         border-radius: 5px;
     }
 
-    /* Toolbar de FullCalendar en 1 sola línea con botones más grandes y táctiles (Imagen 2) */
+    /* Toolbar de FullCalendar en 1 sola línea con botones compactos en móvil/APK */
     .fc .fc-toolbar.fc-header-toolbar {
         flex-direction: row !important;
         justify-content: space-between !important;
@@ -1946,18 +1946,20 @@ html[data-theme="dark"] .upcoming-service-banner {
     }
 
     .fc .fc-toolbar-title {
-        font-size: 0.86rem !important;
+        font-size: 0.8rem !important;
         font-weight: 700 !important;
         text-align: center;
         white-space: nowrap;
     }
 
     .fc .fc-button {
-        padding: 4px 10px !important;
-        font-size: 0.78rem !important;
+        padding: 2px 7px !important;
+        font-size: 0.68rem !important;
         font-weight: 700 !important;
-        min-height: 32px !important;
-        border-radius: 7px !important;
+        min-height: 24px !important;
+        height: 24px !important;
+        line-height: 1.1 !important;
+        border-radius: 5px !important;
     }
 
     .fc .fc-col-header-cell-cushion {
